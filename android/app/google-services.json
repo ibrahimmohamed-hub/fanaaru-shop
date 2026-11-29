@@ -1,0 +1,19 @@
+{
+  "project_info": {
+    "project_number": "1086663421044",
+    "project_id": "fanaaru-shop",
+    "storage_bucket": "fanaaru-shop.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1086663421044:android:fd723a55b5e68170a0f521",
+        "android_client_info": { "package_name": "mv.fanaaru.bmlalerts" }
+      },
+      "oauth_client": [],
+      "api_key": [ { "current_key": "AIzaSyAzzQ-bdDi__doS-OzNlNcSxBc_dx2DGeI" } ],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    }
+  ],
+  "configuration_version": "1"
+}

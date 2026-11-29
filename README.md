@@ -21,11 +21,11 @@ Anything else is saved as *needs matching* and shown in the portal. A reference 
 3. **Build → Firestore Database → Create database** → location `asia-south1` → production mode.
 4. In Firestore **Rules**, paste the contents of `firestore.rules` and **Publish**.
 5. **Project settings → Your apps → Web (</>)** → register `portal` → copy the `firebaseConfig` values into `docs/firebase-config.js`.
-6. **Project settings → Your apps → Android** → package name `mv.fanaaru.bmlalerts` → download `google-services.json`. Its whole text goes in the GitHub secret `GOOGLE_SERVICES_JSON`.
+6. **Project settings → Your apps → Android** → package name `mv.fanaaru.bmlalerts`. Its config is in `android/app/google-services.json` (not secret; data is protected by sign-in and rules).
 7. **Authentication → Settings → Authorized domains → Add** `ibrahimmohamed-hub.github.io`.
 
 ### 2. GitHub
-- Secrets (Settings → Secrets and variables → Actions): `GOOGLE_SERVICES_JSON`, `KEYSTORE_B64`, `KEYSTORE_PASSWORD`.
+- Secrets (Settings → Secrets and variables → Actions): `KEYSTORE_B64`, `KEYSTORE_PASSWORD`.
 - Pages (Settings → Pages): branch `main`, folder `/docs`.
 - Every change under `android/` builds a new APK under **Releases**.
 
