@@ -28,7 +28,8 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; fi
           test -s android/app/google-services.json || { echo "::error::google-services.json is missing"; exit 1; }
-          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/shop.jks
+          printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > android/app/shop.jks || { echo "::error::KEYSTORE_B64 is not valid. Paste the whole long line again."; exit 1; }
+          echo "Signing key: $(wc -c < android/app/shop.jks) bytes (expected 2660)"
       - name: Build APK
         working-directory: android
         env:
