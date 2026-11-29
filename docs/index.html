@@ -137,7 +137,7 @@ V['new-job']=()=>{const c=S.customers.slice().sort((a,b)=>(a.name||'').localeCom
  <div class="row"><label>Customer<select name="cid" id="jcid"><option value="">+ New customer</option>${opts(c.map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]),draft.cid)}</select></label>
  <label id="ncn">Name<input name="name" autocomplete="off"></label><label id="ncp">Phone<input name="phone" inputmode="tel"></label></div>
  <h3 style="margin:8px 0">Add garment</h3>
- <div class="row"><label>Garment<select id="jsv">${opts(S.services.map(s=>[s.id,s.name]))}</select></label><label>Qty<input id="jq" type="number" min="1" value="1"></label><label>Price each (Rf)<input id="jp" type="number" step="0.01"></label><label>Unit<select id="ju"><option>in</option><option>cm</option></select></label></div>
+ <div class="row"><label>Garment<select id="jsv">${opts(S.services.map(s=>[s.id,s.name]))}<option value="custom">+ Custom job (not in the list)</option></select></label><label>Qty<input id="jq" type="number" min="1" value="1"></label><label>Price each (Rf)<input id="jp" type="number" step="0.01"></label><label>Unit<select id="ju"><option>in</option><option>cm</option></select></label></div>
  <div class="meas" id="jm"></div>
  <div class="row"><label>Style notes for this garment<input id="jn" placeholder="e.g. 2 pockets, collar type"></label></div>
  <div class="acts" style="margin-bottom:12px"><button type="button" class="ghost" id="jadd">Add garment to job</button></div>
@@ -149,11 +149,17 @@ V['new-job']=()=>{const c=S.customers.slice().sort((a,b)=>(a.name||'').localeCom
  <p id="jtot" class="mute"></p>
  <div class="acts"><button>Save job</button><button type="button" class="ghost" data-save-slip>Save & show slip</button></div></form>`};
 
-function measBox(){const sv=S.services.find(s=>s.id===$('#jsv')?.value);if(!sv)return;const cid=$('#jcid').value,saved=(cust(cid).meas||{})[sv.id]||{};
+function measBox(){if($('#jsv')?.value==='custom'){customBox();return}const sv=S.services.find(s=>s.id===$('#jsv')?.value);if(!sv)return;const cid=$('#jcid').value,saved=(cust(cid).meas||{})[sv.id]||{};
  $('#jp').value=$('#jp').dataset.sv===sv.id&&$('#jp').value?$('#jp').value:(sv.price||'');$('#jp').dataset.sv=sv.id;
  $('#jm').innerHTML=(sv.meas||[]).map(m=>`<label>${esc(m)}<input data-m="${esc(m)}" inputmode="decimal" value="${esc(saved[m]||'')}"></label>`).join('')||'<span class="mute">No measurements for this garment.</span>';
  if(!$('#jpd').value)$('#jpd').value=addDays(today(),num(sv.lead)||7);
  const nw=!cid;$('#ncn').style.display=nw?'':'none';$('#ncp').style.display=nw?'':'none'}
+function customBox(){if($('#jp').dataset.sv!=='custom')$('#jp').value='';$('#jp').dataset.sv='custom';
+ $('#jm').innerHTML=`<label>What to make<input id="cxname" placeholder="e.g. Curtains, bag, table cover"></label>
+ <label style="grid-column:1/-1">Measurements: one per line, name then size<textarea id="cxmeas" rows="4" placeholder="Length 60&#10;Width 45&#10;Pleats 12"></textarea></label>
+ <label style="grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" id="cxsave" style="width:22px;min-height:22px;margin:0"> Save as a new service so it is in the list next time</label>`;
+ if(!$('#jpd').value)$('#jpd').value=addDays(today(),7);const nw=!$('#jcid').value;$('#ncn').style.display=nw?'':'none';$('#ncp').style.display=nw?'':'none'}
+function parseMeas(t){const m={};t.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{let k=l,v='';const c=l.search(/[:=]/);if(c>0){k=l.slice(0,c);v=l.slice(c+1)}else{const s=l.lastIndexOf(' ');if(s>0){k=l.slice(0,s);v=l.slice(s+1)}}m[k.trim()]=v.trim()});return m}
 function jobTotals(f){const sub=draft.items.reduce((a,i)=>a+i.qty*i.price,0),disc=num(f?.discount?.value),base=Math.max(sub-disc,0),gst=gstOn()?num(base*0.08):0;return{sub,disc,gst,total:num(base+gst)}}
 function drawItems(){const f=$('form[data-f=job]');if(!f)return;const t=jobTotals(f.elements);
  $('#jitems').innerHTML=draft.items.length?`<table style="margin-bottom:12px"><tbody>${draft.items.map((i,n)=>`<tr><td><b>${i.qty}× ${esc(i.service)}</b><div class="mute">${esc(Object.entries(i.meas).filter(e=>e[1]).map(e=>e[0]+' '+e[1]+i.unit).join(' · '))}${i.note?' — '+esc(i.note):''}</div></td><td class="n">${rf(i.qty*i.price)}</td><td><button type="button" class="sm del" data-rm="${n}">Remove</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No garments added yet.</p>';
@@ -258,7 +264,7 @@ H.job=async(f,el,showAfter)=>{if(!draft.items.length){note('Add at least one gar
  let cid=f.cid;const t=jobTotals(el.elements);
  if(!cid){if(!f.name.trim()){note('Enter the customer name.');return}cid=await add('customers',{name:f.name.trim(),phone:f.phone.trim(),meas:{},ts:Date.now()})}
  const c=cust(cid),name=c.name||f.name.trim(),phone=c.phone||f.phone.trim();
- const meas={...(c.meas||{})};draft.items.forEach(i=>meas[i.sid]=i.meas);await upd('customers',cid,{meas});
+ const meas={...(c.meas||{})};draft.items.forEach(i=>{if(i.sid!=='custom')meas[i.sid]=i.meas});await upd('customers',cid,{meas});
  const n=(num(S.shop.next)||S.jobs.length+1);await setShop({next:n+1});
  const adv=num(f.adv);
  const job={no:'J-'+String(n).padStart(4,'0'),cid,custName:name,phone,items:draft.items,discount:t.disc,gst:t.gst,total:t.total,paid:adv,status:'pending',promised:f.promised,date:today(),ts:Date.now(),slipNote:f.slipNote,inote:f.inote,fab:f.fab,fabq:num(f.fabq)};
@@ -289,6 +295,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-clo
  if(d.tignore)safe(()=>upd('transfers',d.tignore,{status:'ignored'}));
  if(d.bmlpay&&bmlP){const j=S.jobs.find(x=>x.id===d.bmlpay);if(j){const a=num(Math.min(bmlP.amount,bal(j))),ref=bmlP.ref;b.disabled=true;safe(async()=>{await upd('jobs',j.id,{paid:inc(a)});const tid=bmlP.tid;await add('payments',{jobId:j.id,cid:j.cid,amount:a,meth:'Transfer',ref,sender:bmlP.sender,date:today(),ts:Date.now()});if(tid)await upd('transfers',tid,{status:'matched',jobId:j.id,jobNo:j.no});dirty=false;bmlP=null;render(true);note('BML transfer of '+rf(a)+' recorded for '+j.no+(bmlP===null&&ref?' (ref '+ref+')':'')+'.')})}}
  if(d.slip)showSlip(d.slip);if(d.pay)showPay(d.pay);if(d.cust)showCust(d.cust);
+ if(b.id==='jadd'&&$('#jsv').value==='custom'){const name=($('#cxname').value||'').trim();if(!name){note('Write what the custom job is, e.g. Curtains.');$('#cxname').focus();return}
+  const meas=parseMeas($('#cxmeas').value||''),price=num($('#jp').value),save=$('#cxsave').checked,qty=Math.max(1,parseInt($('#jq').value)||1),unit=$('#ju').value,nt=$('#jn').value.trim();
+  safe(async()=>{let sid='custom';if(save){sid=await add('services',{name,price,lead:7,meas:Object.keys(meas)});note('“'+name+'” saved as a service.')}
+   draft.items.push({sid,service:name,qty,price,unit,meas,note:nt,custom:!save});$('#jn').value='';$('#jq').value=1;$('#cxname').value='';$('#cxmeas').value='';$('#cxsave').checked=false;dirty=true;drawItems()});return}
  if(b.id==='jadd'){const sv=S.services.find(s=>s.id===$('#jsv').value);if(!sv)return;const meas={};document.querySelectorAll('#jm [data-m]').forEach(i=>meas[i.dataset.m]=i.value.trim());
   draft.items.push({sid:sv.id,service:sv.name,qty:Math.max(1,parseInt($('#jq').value)||1),price:num($('#jp').value),unit:$('#ju').value,meas,note:$('#jn').value.trim()});$('#jn').value='';$('#jq').value=1;dirty=true;drawItems()}
  if(d.rm!==undefined){draft.items.splice(+d.rm,1);drawItems()}
