@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tape-measure roll with its tape pulled out -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F2C230" android:pathData="M48,58h34v10h-34z" />
+    <path android:fillColor="#5B1A46" android:pathData="M56,58h1.5v4h-1.5zM62,58h1.5v6h-1.5zM68,58h1.5v4h-1.5zM74,58h1.5v6h-1.5z" />
+    <path android:fillColor="#F2C230" android:pathData="M26,48a22,22 0 1,0 44,0a22,22 0 1,0 -44,0z" />
+    <path android:fillColor="#E0A800" android:pathData="M30,48a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z" />
+    <path android:fillColor="#5B1A46" android:pathData="M41,48a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+</vector>

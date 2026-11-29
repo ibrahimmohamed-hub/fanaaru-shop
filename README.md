@@ -3,7 +3,7 @@
 Two parts that share one Firebase database:
 
 - **`docs/`** — the shop portal (jobs, measurements, customers, dues, sales, expenses, stock, reports, BML match). Served free by GitHub Pages.
-- **`android/`** — *Fanaaru BML Alerts*, an Android app for the phone that gets BML notifications. When money comes in it records the payment on the right job by itself, or flags it in the portal's **BML match** page if it can't be sure.
+- **`android/`** — *Fanaaru Shop*, an Android app for the phone that gets BML notifications. When money comes in it records the payment on the right job by itself, or flags it in the portal's **BML match** page if it can't be sure.
 
 ## How a transfer is matched
 

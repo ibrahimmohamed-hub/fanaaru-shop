@@ -36,11 +36,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk fanaaru-bml-alerts.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk fanaaru-shop.apk
       - name: Publish download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-v${{ github.run_number }}
-          name: BML Alerts app (build ${{ github.run_number }})
-          body: Download fanaaru-bml-alerts.apk on the shop phone and install it over the old version.
-          files: fanaaru-bml-alerts.apk
+          name: Fanaaru Shop app (build ${{ github.run_number }})
+          body: Download fanaaru-shop.apk on the shop phone and install it over the old version.
+          files: fanaaru-shop.apk
