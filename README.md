@@ -22,7 +22,7 @@ Anything else is saved as *needs matching* and shown in the portal. A reference 
 4. In Firestore **Rules**, paste the contents of `firestore.rules` and **Publish**.
 5. **Project settings → Your apps → Web (</>)** → register `portal` → copy the `firebaseConfig` values into `docs/firebase-config.js`.
 6. **Project settings → Your apps → Android** → package name `mv.fanaaru.bmlalerts` → download `google-services.json`. Its whole text goes in the GitHub secret `GOOGLE_SERVICES_JSON`.
-7. **Authentication → Settings → Authorized domains → Add** `<github-username>.github.io`.
+7. **Authentication → Settings → Authorized domains → Add** `ibrahimmohamed-hub.github.io`.
 
 ### 2. GitHub
 - Secrets (Settings → Secrets and variables → Actions): `GOOGLE_SERVICES_JSON`, `KEYSTORE_B64`, `KEYSTORE_PASSWORD`.
