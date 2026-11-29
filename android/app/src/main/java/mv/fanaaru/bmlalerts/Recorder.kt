@@ -12,7 +12,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 object Recorder {
-    private data class OpenJob(val id: String, val no: String, val cid: String, val cust: String, val bal: Double)
+    private data class OpenJob(val id: String, val no: String, val cid: String, val cust: String, val bal: Double, val acct: Int, val acctName: String)
 
     fun money(v: Double) = String.format(java.util.Locale.US, "%,.2f Rf", v)
 
@@ -36,12 +36,19 @@ object Recorder {
         val tref = db.collection("transfers").document(id)
         try {
             if (tref.get().await().exists()) { Store.log(c, "Already recorded: ${p.ref.ifEmpty { id }}"); return true }
+            val shop = db.collection("config").document("shop").get().await()
+            @Suppress("UNCHECKED_CAST")
+            val accts = (shop.get("accounts") as? List<Map<String, Any?>>)
+                ?.map { (it["name"] as? String ?: "") to (it["no"] as? String ?: "") } ?: emptyList()
+            val ai = Parser.account(raw, accts.map { it.second })
+            val acctName = if (ai >= 0) accts[ai].first else ""
             val now = LocalDateTime.now()
             val date = now.format(DateTimeFormatter.ISO_LOCAL_DATE)
             val time = now.format(DateTimeFormatter.ofPattern("HH:mm"))
             val rec = hashMapOf<String, Any>(
                 "raw" to raw, "amount" to p.amount, "ref" to p.ref, "sender" to p.sender,
-                "pkg" to pkg, "date" to date, "time" to time, "ts" to System.currentTimeMillis()
+                "pkg" to pkg, "date" to date, "time" to time, "ts" to System.currentTimeMillis(),
+                "acctName" to acctName
             )
             if (p.ref.isNotEmpty() &&
                 !db.collection("payments").whereEqualTo("ref", p.ref).limit(1).get().await().isEmpty
@@ -53,14 +60,16 @@ object Recorder {
             val open = db.collection("jobs").whereIn("status", listOf("pending", "progress", "ready")).get().await()
                 .documents.map {
                     OpenJob(it.id, it.getString("no") ?: "", it.getString("cid") ?: "", it.getString("custName") ?: "",
-                        num(it.get("total")) - num(it.get("paid")))
+                        num(it.get("total")) - num(it.get("paid")),
+                        num(it.get("acct")).toInt(), it.getString("acctName") ?: "")
                 }.filter { it.bal > 0.005 }
 
             var match: OpenJob? = null
             var why = ""
             if (p.jobNo.isNotEmpty()) open.firstOrNull { it.no == p.jobNo }?.let { match = it; why = "job number in remarks" }
             if (match == null) {
-                val same = open.filter { abs(it.bal - p.amount) < 0.01 }
+                var same = open.filter { abs(it.bal - p.amount) < 0.01 }
+                if (ai >= 0 && same.size > 1) same.filter { it.acct == ai }.let { if (it.isNotEmpty()) same = it }
                 if (same.size == 1) { match = same[0]; why = "only job with this balance" }
                 else if (same.size > 1 && p.sender.isNotEmpty()) {
                     val words = p.sender.lowercase().split(Regex("\\s+")).filter { it.length > 2 }
@@ -74,7 +83,7 @@ object Recorder {
                 val pay = min(p.amount, m.bal)
                 val batch = db.batch()
                 batch.set(db.collection("payments").document(), hashMapOf(
-                    "jobId" to m.id, "cid" to m.cid, "amount" to pay, "meth" to "Transfer", "ref" to p.ref,
+                    "jobId" to m.id, "cid" to m.cid, "amount" to pay, "acctName" to acctName.ifEmpty { m.acctName }, "meth" to "Transfer", "ref" to p.ref,
                     "sender" to p.sender, "date" to date, "ts" to System.currentTimeMillis(), "auto" to true
                 ))
                 batch.update(db.collection("jobs").document(m.id), "paid", FieldValue.increment(pay))
@@ -82,11 +91,11 @@ object Recorder {
                 batch.set(tref, rec)
                 batch.commit().await()
                 val extra = if (p.amount > m.bal + 0.005) " · ${money(p.amount - m.bal)} more than the balance" else ""
-                Alerts.show(c, "${money(p.amount)} received → ${m.no}", "${m.cust} · recorded automatically ($why)$extra")
+                Alerts.show(c, "${acctName.ifEmpty { m.acctName }.let { if (it.isEmpty()) "" else "$it: " }}${money(p.amount)} received → ${m.no}", "${m.cust} · recorded automatically ($why)$extra")
                 Store.log(c, "Recorded ${money(pay)} on ${m.no} ($why)")
             } else {
                 rec["status"] = "unmatched"; tref.set(rec).await()
-                Alerts.show(c, "${money(p.amount)} received — please match", "${p.sender.ifEmpty { "Sender unknown" }}. Open BML match in the portal to choose the job.")
+                Alerts.show(c, "${if (acctName.isEmpty()) "" else "$acctName: "}${money(p.amount)} received — please match", "${p.sender.ifEmpty { "Sender unknown" }}. Open BML match in the portal to choose the job.")
                 Store.log(c, "Needs matching: ${money(p.amount)} from ${p.sender.ifEmpty { "?" }}")
             }
             return true

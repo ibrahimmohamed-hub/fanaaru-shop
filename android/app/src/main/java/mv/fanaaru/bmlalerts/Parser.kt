@@ -19,6 +19,24 @@ object Parser {
     private val creditRx = Regex("""\b(received|credited|credit|deposited|deposit|incoming)\b""", ic)
     private val debitRx = Regex("""\b(debited|sent to|paid to|purchase|withdrawn|withdrawal|transferred to|spent)\b""", ic)
 
+    private val acctTok = Regex("""[\dXx*•]{6,}""")
+
+    /** Which of the shop's account numbers the alert mentions, or -1. Handles masked numbers like 7730XXXXX2222. */
+    fun account(text: String, numbers: List<String>): Int {
+        val toks = acctTok.findAll(text).map { it.value }.toList()
+        numbers.forEachIndexed { i, raw ->
+            val n = raw.filter { it.isDigit() }
+            if (n.length < 4) return@forEachIndexed
+            for (k in toks) {
+                if (k.filter { it.isDigit() } == n) return i
+                val tl = Regex("""\d+$""").find(k)?.value ?: ""
+                val hd = Regex("""^\d+""").find(k)?.value ?: ""
+                if (k.any { it == 'X' || it == 'x' || it == '*' || it == '•' } && tl.length >= 3 && n.endsWith(tl) && n.startsWith(hd)) return i
+            }
+        }
+        return -1
+    }
+
     fun parse(text: String): Parsed {
         val a = (amount1.find(text) ?: amount2.find(text))?.groupValues?.get(1)
         val amount = a?.replace(",", "")?.toDoubleOrNull() ?: 0.0
