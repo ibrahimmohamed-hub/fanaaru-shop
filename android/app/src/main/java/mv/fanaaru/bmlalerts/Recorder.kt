@@ -1,0 +1,104 @@
+package mv.fanaaru.bmlalerts
+
+import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlin.math.min
+
+object Recorder {
+    private data class OpenJob(val id: String, val no: String, val cid: String, val cust: String, val bal: Double)
+
+    fun money(v: Double) = String.format(java.util.Locale.US, "%,.2f Rf", v)
+
+    private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
+        .joinToString("") { "%02x".format(it) }.take(20)
+
+    private fun num(v: Any?) = when (v) { is Number -> v.toDouble(); is String -> v.toDoubleOrNull() ?: 0.0; else -> 0.0 }
+
+    /** Sends an alert to the shop records. Returns false if it must be tried again later. */
+    suspend fun handle(c: Context, raw: String, pkg: String): Boolean {
+        val p = Parser.parse(raw)
+        if (p.amount <= 0) { Store.log(c, "Skipped (no amount): $raw"); return true }
+        if (!p.credit) { Store.log(c, "Skipped (not money in): $raw"); return true }
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            Alerts.show(c, "${money(p.amount)} received — not recorded", "Open Fanaaru BML Alerts and sign in. It will be sent after sign-in.")
+            Store.log(c, "Waiting for sign-in: $raw")
+            return false
+        }
+        val db = FirebaseFirestore.getInstance()
+        val id = if (p.ref.isNotEmpty()) "ref-" + p.ref.uppercase().replace(Regex("[^A-Z0-9-]"), "") else "h-" + sha1(raw + (System.currentTimeMillis() / 60000))
+        val tref = db.collection("transfers").document(id)
+        try {
+            if (tref.get().await().exists()) { Store.log(c, "Already recorded: ${p.ref.ifEmpty { id }}"); return true }
+            val now = LocalDateTime.now()
+            val date = now.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val time = now.format(DateTimeFormatter.ofPattern("HH:mm"))
+            val rec = hashMapOf<String, Any>(
+                "raw" to raw, "amount" to p.amount, "ref" to p.ref, "sender" to p.sender,
+                "pkg" to pkg, "date" to date, "time" to time, "ts" to System.currentTimeMillis()
+            )
+            if (p.ref.isNotEmpty() &&
+                !db.collection("payments").whereEqualTo("ref", p.ref).limit(1).get().await().isEmpty
+            ) {
+                rec["status"] = "duplicate"; tref.set(rec).await()
+                Store.log(c, "Reference ${p.ref} was already entered by hand")
+                return true
+            }
+            val open = db.collection("jobs").whereIn("status", listOf("pending", "progress", "ready")).get().await()
+                .documents.map {
+                    OpenJob(it.id, it.getString("no") ?: "", it.getString("cid") ?: "", it.getString("custName") ?: "",
+                        num(it.get("total")) - num(it.get("paid")))
+                }.filter { it.bal > 0.005 }
+
+            var match: OpenJob? = null
+            var why = ""
+            if (p.jobNo.isNotEmpty()) open.firstOrNull { it.no == p.jobNo }?.let { match = it; why = "job number in remarks" }
+            if (match == null) {
+                val same = open.filter { abs(it.bal - p.amount) < 0.01 }
+                if (same.size == 1) { match = same[0]; why = "only job with this balance" }
+                else if (same.size > 1 && p.sender.isNotEmpty()) {
+                    val words = p.sender.lowercase().split(Regex("\\s+")).filter { it.length > 2 }
+                    val byName = same.filter { j -> words.any { j.cust.lowercase().contains(it) } }
+                    if (byName.size == 1) { match = byName[0]; why = "balance and customer name" }
+                }
+            }
+
+            val m = match
+            if (m != null) {
+                val pay = min(p.amount, m.bal)
+                val batch = db.batch()
+                batch.set(db.collection("payments").document(), hashMapOf(
+                    "jobId" to m.id, "cid" to m.cid, "amount" to pay, "meth" to "Transfer", "ref" to p.ref,
+                    "sender" to p.sender, "date" to date, "ts" to System.currentTimeMillis(), "auto" to true
+                ))
+                batch.update(db.collection("jobs").document(m.id), "paid", FieldValue.increment(pay))
+                rec["status"] = "matched"; rec["jobId"] = m.id; rec["jobNo"] = m.no; rec["why"] = why
+                batch.set(tref, rec)
+                batch.commit().await()
+                val extra = if (p.amount > m.bal + 0.005) " · ${money(p.amount - m.bal)} more than the balance" else ""
+                Alerts.show(c, "${money(p.amount)} received → ${m.no}", "${m.cust} · recorded automatically ($why)$extra")
+                Store.log(c, "Recorded ${money(pay)} on ${m.no} ($why)")
+            } else {
+                rec["status"] = "unmatched"; tref.set(rec).await()
+                Alerts.show(c, "${money(p.amount)} received — please match", "${p.sender.ifEmpty { "Sender unknown" }}. Open BML match in the portal to choose the job.")
+                Store.log(c, "Needs matching: ${money(p.amount)} from ${p.sender.ifEmpty { "?" }}")
+            }
+            return true
+        } catch (e: Exception) {
+            Store.log(c, "Could not send (${e.javaClass.simpleName}): will retry")
+            return false
+        }
+    }
+
+    suspend fun retryPending(c: Context) {
+        for ((pkg, raw) in Store.takePending(c)) {
+            if (!handle(c, raw, pkg)) Store.addPending(c, raw, pkg)
+        }
+    }
+}

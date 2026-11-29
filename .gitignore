@@ -1,0 +1,7 @@
+android/.gradle/
+android/build/
+android/app/build/
+android/app/google-services.json
+android/app/shop.jks
+*.jks
+local.properties
