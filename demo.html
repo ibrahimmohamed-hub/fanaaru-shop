@@ -450,16 +450,17 @@ async function aiModel(){
  const schema=S_.object({properties:{supplier:S_.string(),invoiceNo:S_.string(),date:S_.string(),total:S_.number(),paidBy:S_.enumString({enum:['Cash','Transfer','Card','Unknown']}),lines:S_.array({items:line})},optionalProperties:['invoiceNo','date','paidBy']});
  aiModel.m=getGenerativeModel(getAI(app,{backend:new GoogleAIBackend()}),{model:AI_MODEL,generationConfig:{responseMimeType:'application/json',responseSchema:schema,temperature:0}});
  return aiModel.m}
-function scanPrompt(b){const items=R.stock.filter(s=>(s.biz||0)===b).map(s=>s.name+' ('+s.unit+')');
+function scanPrompt(b){const items=R.stock.filter(s=>(s.biz||0)===b).map(s=>'"'+s.name+'" (unit '+s.unit+')');
  return `You read purchase invoices, receipts and bills for ${acctName(b)}, a ${b===1?'cushion and upholstery':'tailoring'} shop in the Maldives. Prices are in Maldivian Rufiyaa (MVR, Rf).
 Return every purchased line. Rules:
 - kind "stock" = materials kept and used to make products (fabric, thread, buttons, zips, sponge, foam, staples, rexine, film, elastic, interlining, hooks, tools). kind "expense" = everything else (rent, electricity, water, internet, food, transport, cargo, repairs, services, salary).
-- For stock lines, set stockItem to the EXACT name of a matching item from this list when it is the same thing, otherwise a short clear new name: ${items.length?items.join('; '):'(no stock items yet)'}.
+- For stock lines, set stockItem to the EXACT name inside the quotes (without the unit) of a matching item from this list when it is the same thing, otherwise a short clear new name: ${items.length?items.join('; '):'(no stock items yet)'}.
 - unit is one of: ${UNITS.join(', ')}. Convert words like metres to m, yards to yard, pieces to pcs.
 - For expense lines, set category to one of: ${exCats(b).join(', ')}.
 - amount is the line total in MVR. If the invoice adds GST/tax or a discount, spread it over the lines in proportion so the line amounts add up exactly to total.
 - date as YYYY-MM-DD. paidBy from the invoice (cash, transfer/BML, card) or Unknown.
 - Do not invent lines. If a value is unreadable, make your best reading.`}
+function matchStock(n,b){const norm=s=>String(s||'').toLowerCase().replace(/\s*\((m|yard|pcs|roll|box|sheet|kg|set|cone)\)\s*$/,'').replace(/[^a-z0-9]+/g,' ').trim();const k=norm(n);if(!k)return'';const it=R.stock.filter(s=>(s.biz||0)===b);return(it.find(s=>norm(s.name)===k)||{}).id||''}
 async function fileToPart(file){
  if(file.type==='application/pdf'){if(file.size>7e6)throw new Error('That PDF is over 7 MB. Take a photo of the invoice instead.');const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(file)});return{mime:'application/pdf',data,preview:''}}
  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open that picture.'));i.src=URL.createObjectURL(file)});
@@ -470,7 +471,7 @@ async function runScan(file){scan={busy:true,biz:scan?scan.biz:(bizScan!=null?bi
  try{const part=await fileToPart(file);Object.assign(scan,part);drawScan();
   let res;if(window.DEMO_SCAN){await new Promise(r=>setTimeout(r,1200));res=window.DEMO_SCAN(scan.biz)}
   else{const m=await aiModel();const out=await m.generateContent([{text:scanPrompt(scan.biz)},{inlineData:{mimeType:part.mime,data:part.data}}]);res=JSON.parse(out.response.text())}
-  res.lines=(res.lines||[]).map(l=>({...l,qty:num(l.qty)||1,amount:num(l.amount),use:l.kind==='stock'?'stock':'expense',sid:(R.stock.find(s=>(s.biz||0)===scan.biz&&s.name.toLowerCase()===(l.stockItem||'').toLowerCase())||{}).id||'',name:l.stockItem||l.description,unit:UNITS.includes(l.unit)?l.unit:'pcs',category:exCats(scan.biz).includes(l.category)?l.category:'Other'}));
+  res.lines=(res.lines||[]).map(l=>({...l,qty:num(l.qty)||1,amount:num(l.amount),use:l.kind==='stock'?'stock':'expense',sid:matchStock(l.stockItem,scan.biz),name:String(l.stockItem||l.description||'').replace(/\s*\((m|yard|pcs|roll|box|sheet|kg|set|cone)\)\s*$/i,''),unit:UNITS.includes(l.unit)?l.unit:'pcs',category:exCats(scan.biz).includes(l.category)?l.category:'Other'}));
   scan.result=res;scan.busy=false;
   const dup=res.invoiceNo&&(await db.collection('invoices').where('invoiceNo','==',res.invoiceNo).limit(5).get()).docs.some(d=>(d.data().supplier||'').toLowerCase()===(res.supplier||'').toLowerCase());
   if(dup)scan.warn='An invoice '+res.invoiceNo+' from '+res.supplier+' is already saved. Check before saving it again.';
