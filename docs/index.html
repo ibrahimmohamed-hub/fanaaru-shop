@@ -187,10 +187,10 @@ function drawItems(){const f=$('form[data-f=job]');if(!f)return;const t=jobTotal
  $('#jtot').innerHTML=`Subtotal ${rf(t.sub)} · Discount ${rf(t.disc)}${gstOn()?' · GST 8% '+rf(t.gst):''} · <b>Total ${rf(t.total)}</b>`}
 
 V.jobs=()=>{const q=(sessionStorageGet('jq')||''),st=sessionStorageGet('js')||'open';
- return `<div class="card"><div class="row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))"><label>Search name, phone or job no.<input id="fq" value="${esc(q)}"></label><label>Show<select id="fs">${opts([['open','Open jobs'],['due','Due today'],['over','Overdue'],...STAT,['all','All']],st)}</select></label></div><div id="live"></div></div>`};
+ return `<div class="card"><div class="row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))"><label>Search name, phone, job no. or school<input id="fq" value="${esc(q)}"></label><label>Show<select id="fs">${opts([['open','Open jobs'],['due','Due today'],['over','Overdue'],...STAT,['all','All']],st)}</select></label></div><div id="live"></div></div>`};
 V.jobs.live=()=>{const q=($('#fq')?.value||'').toLowerCase(),st=$('#fs')?.value||'open',t=today();
  let l=S.jobs.filter(j=>st==='all'||(st==='open'?open(j):st==='due'?open(j)&&j.promised===t:st==='over'?open(j)&&j.promised<t&&j.status!=='ready':j.status===st));
- if(q)l=l.filter(j=>[j.no,j.custName,j.phone].join(' ').toLowerCase().includes(q));
+ if(q)l=l.filter(j=>[j.no,j.custName,j.phone,j.slipNote].join(' ').toLowerCase().includes(q));
  l.sort((a,b)=>(a.promised||'').localeCompare(b.promised||''));return jobTable(l,true)||'<p class="empty">No jobs match.</p>'};
 
 V.customers=()=>`<div class="two"><form class="card" data-f="cust"><h2>Add customer</h2><div class="row"><label>Name<input name="name" required></label><label>Phone<input name="phone" inputmode="tel"></label></div><div class="row"><label>Island / address<input name="addr"></label></div><button>Save customer</button></form>
