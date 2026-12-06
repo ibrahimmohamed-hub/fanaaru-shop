@@ -381,7 +381,7 @@ async function aiModel(){
  const base='https://www.gstatic.com/firebasejs/'+FBV+'/';
  const [{initializeApp},{getAI,getGenerativeModel,GoogleAIBackend,Schema},ac]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-ai.js'),import(base+'firebase-app-check.js')]);
  const app=initializeApp(window.FIREBASE_CONFIG,'scan');
- if(window.RECAPTCHA_SITE_KEY)ac.initializeAppCheck(app,{provider:new ac.ReCaptchaV3Provider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});
+ if(window.RECAPTCHA_SITE_KEY)ac.initializeAppCheck(app,{provider:new ac.ReCaptchaEnterpriseProvider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});
  const S_=Schema;
  const line=S_.object({properties:{description:S_.string(),qty:S_.number(),unit:S_.string(),unitPrice:S_.number(),amount:S_.number(),kind:S_.enumString({enum:['stock','expense']}),stockItem:S_.string(),category:S_.string()},optionalProperties:['unitPrice','stockItem','category','unit']});
  const schema=S_.object({properties:{supplier:S_.string(),invoiceNo:S_.string(),date:S_.string(),total:S_.number(),paidBy:S_.enumString({enum:['Cash','Transfer','Card','Unknown']}),lines:S_.array({items:line})},optionalProperties:['invoiceNo','date','paidBy']});
