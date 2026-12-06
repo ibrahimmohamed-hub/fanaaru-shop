@@ -277,10 +277,11 @@ function bmlParse(t){const a=t.match(/(?:MVR|MRF|Rf|Rufiyaa)\.?\s*([\d,]+(?:\.\d
  const s=t.match(/from\s+([A-Za-z][A-Za-z .'-]{1,40}?)(?=\s+(?:to|on|ref|for|at|in|via)\b|[.,;\n(]|\s+\d|$)/i);
  const j=t.match(/\bJ\s*-?\s*(\d{1,5})\b/i);
  return{amount:a?num(a[1].replace(/,/g,'')):0,ref:r?r[1]:'',sender:s?s[1].trim():'',job:j?'J-'+j[1].padStart(4,'0'):''}}
+function jobInText(no,t){const m=String(no||'').match(/^([A-Za-z]+)-?0*(\d+)([a-z]?)$/i);if(!m||!t)return false;return new RegExp('(^|[^A-Za-z0-9])'+m[1]+'\\s*-?\\s*0*'+m[2]+m[3]+'(?![0-9a-z])','i').test(t)}
 function bmlMatch(){const ai=acctFromText($('#bmltx').value);const p={amount:num($('#bmla').value),ref:$('#bmlr').value.trim(),sender:$('#bmls').value.trim(),job:bmlParse($('#bmltx').value).job,acct:ai};bmlP=p;
  const words=p.sender.toLowerCase().split(/\s+/).filter(w=>w.length>2);
  const c=S.jobs.filter(j=>j.status!=='cancelled'&&bal(j)>0).map(j=>{let sc=0,why=[];
-  if(p.job&&j.no===p.job){sc+=100;why.push('job no. in remarks')}
+  if((p.job&&j.no===p.job)||jobInText(j.no,$('#bmltx').value)){sc+=100;why.push('job no. in remarks')}
   if(p.amount&&Math.abs(p.amount-bal(j))<.01){sc+=40;why.push('amount = balance')}else if(p.amount&&Math.abs(p.amount-j.total)<.01){sc+=20;why.push('amount = job total')}else if(p.amount&&p.amount<bal(j)){sc+=3}
   if(p.acct>=0&&(j.acct||0)===p.acct&&sc>0){sc+=10;why.push('same account')}
   const nm=(j.custName||'').toLowerCase();const hit=words.filter(w=>nm.includes(w)).length;if(hit){sc+=15*hit;why.push('name matches')}

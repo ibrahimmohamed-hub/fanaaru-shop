@@ -14,6 +14,13 @@ import kotlin.math.min
 object Recorder {
     private data class OpenJob(val id: String, val no: String, val cid: String, val cust: String, val bal: Double, val acct: Int, val acctName: String)
 
+    /** True when the alert mentions a job number such as NOL-012, written as NOL 12, nol-012 or NOL12. */
+    private fun jobInText(no: String, t: String): Boolean {
+        val m = Regex("^([A-Za-z]+)-?0*(\\d+)([a-z]?)$", RegexOption.IGNORE_CASE).find(no) ?: return false
+        val (pre, n, suf) = m.destructured
+        return Regex("(^|[^A-Za-z0-9])" + pre + "\\s*-?\\s*0*" + n + suf + "(?![0-9a-z])", RegexOption.IGNORE_CASE).containsMatchIn(t)
+    }
+
     fun money(v: Double) = String.format(java.util.Locale.US, "%,.2f Rf", v)
 
     private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
@@ -67,6 +74,7 @@ object Recorder {
             var match: OpenJob? = null
             var why = ""
             if (p.jobNo.isNotEmpty()) open.firstOrNull { it.no == p.jobNo }?.let { match = it; why = "job number in remarks" }
+            if (match == null) open.firstOrNull { jobInText(it.no, raw) }?.let { match = it; why = "job number in remarks" }
             if (match == null) {
                 var same = open.filter { abs(it.bal - p.amount) < 0.01 }
                 if (ai >= 0 && same.size > 1) same.filter { it.acct == ai }.let { if (it.isNotEmpty()) same = it }
