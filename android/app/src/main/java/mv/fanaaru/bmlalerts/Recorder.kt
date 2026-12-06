@@ -29,7 +29,7 @@ object Recorder {
     private fun num(v: Any?) = when (v) { is Number -> v.toDouble(); is String -> v.toDoubleOrNull() ?: 0.0; else -> 0.0 }
 
     /** Sends an alert to the shop records. Returns false if it must be tried again later. */
-    suspend fun handle(c: Context, raw: String, pkg: String): Boolean {
+    suspend fun handle(c: Context, raw: String, pkg: String, key: String = ""): Boolean {
         val p = Parser.parse(raw)
         if (p.amount <= 0) { Store.log(c, "Skipped (no amount): $raw"); return true }
         if (!p.credit) { Store.log(c, "Skipped (not money in): $raw"); return true }
@@ -39,7 +39,7 @@ object Recorder {
             return false
         }
         val db = FirebaseFirestore.getInstance()
-        val id = if (p.ref.isNotEmpty()) "ref-" + p.ref.uppercase().replace(Regex("[^A-Z0-9-]"), "") else "h-" + sha1(raw + (System.currentTimeMillis() / 60000))
+        val id = if (p.ref.isNotEmpty()) "ref-" + p.ref.uppercase().replace(Regex("[^A-Z0-9-]"), "") else if (key.isNotEmpty()) "n-" + sha1(raw + "|" + key) else "h-" + sha1(raw + (System.currentTimeMillis() / 60000))
         val tref = db.collection("transfers").document(id)
         try {
             if (tref.get().await().exists()) { Store.log(c, "Already recorded: ${p.ref.ifEmpty { id }}"); return true }
@@ -127,8 +127,9 @@ object Recorder {
     }
 
     suspend fun retryPending(c: Context) {
-        for ((pkg, raw) in Store.takePending(c)) {
-            if (!handle(c, raw, pkg)) Store.addPending(c, raw, pkg)
+        for ((pk, raw) in Store.takePending(c)) {
+            val pkg = pk.substringBefore('\u001D'); val key = pk.substringAfter('\u001D', "")
+            if (!handle(c, raw, pkg, key)) Store.addPending(c, raw, pk)
         }
     }
 }

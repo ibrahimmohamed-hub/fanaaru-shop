@@ -21,11 +21,15 @@ class BmlListener : NotificationListenerService() {
         val body = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
         val raw = listOf(title, body).filter { it.isNotBlank() }.joinToString(" | ")
         if (raw.isBlank()) return
-        if (Store.seen(this, raw.hashCode().toString() + ":" + (sbn.postTime / 60000))) return
+        // BML re-posts old alerts (e.g. when its app is opened). A re-post keeps the same
+        // notification key and event time, so use those, not the time it was posted again.
+        val evt = sbn.notification.`when`.takeIf { it > 0 } ?: sbn.postTime
+        val key = sbn.key + "@" + evt
+        if (Store.seen(this, raw.hashCode().toString() + ":" + key)) return
         val pkg = sbn.packageName
         scope.launch {
             Recorder.retryPending(this@BmlListener)
-            if (!Recorder.handle(this@BmlListener, raw, pkg)) Store.addPending(this@BmlListener, raw, pkg)
+            if (!Recorder.handle(this@BmlListener, raw, pkg, key)) Store.addPending(this@BmlListener, raw, pkg + "\u001D" + key)
         }
     }
 

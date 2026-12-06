@@ -623,25 +623,33 @@ document.addEventListener('click',e=>{if(e.target.id==='logout')firebase.auth().
 </script>
 }
 </script>
-<div class="tour" id="tour"><div><b id="tt"></b><p id="tp"></p></div><div class="acts"><button class="ghost" id="tback">Back</button><button id="tnext">Next</button></div></div>
+<div class="tour" id="tour"><div><b id="tt"></b><p id="tp"></p></div><div class="acts"><button class="ghost" id="tmode">Full tour</button><button class="ghost" id="tback">Back</button><button id="tnext">Next</button></div></div>
 <div id="phone"></div>
 <script>
 {
-const steps=[
+const FULL=[
  ['dashboard','Step 1 of 8 · Dashboard','Use the buttons under the name to switch between Fanaaru Tailors, Fanaaru Cushion or Both. Today at a glance: money collected, open jobs, what is due or overdue, what is ready for pickup, dues owed and BML transfers waiting. All the figures are sample data.'],
  ['new-job','Step 2 of 8 · Book a job','Pick a customer (try Ahmed Ali: his shirt measurements fill in by themselves), choose a garment, add it, set the promised date and any advance, then Save.'],
  ['jobs','Step 3 of 8 · Track jobs','Every job moves Pending → In progress → Ready → Delivered. Change the status in the list, tap Pay to take money, or Slip for a slip you can paste into WhatsApp.'],
  ['customers','Step 4 of 8 · Customers','Each customer keeps their measurements for every garment, their jobs and what they owe. Tap Measurements on Mariyam Shifa.'],
  ['bml','Step 5 of 8 · BML transfer that needs you','The phone app saw MVR 200 from "M SHIFA" with no job number, so it could not be sure. Tap Match, then Record on J-0002 (Mariyam Shifa).'],
- ['transfers','Step 6 of 8 · Transfers (what staff see)','Tap "Pretend a transfer arrives". Ahmed Ali sends MVR 280 with J-0004 in the remarks. It appears here at once, and the tailor\'s phone pops up, with no slip on Viber. Staff see this page only. You tap Match to record it on J-0004.'],
+ ['transfers','Step 6 of 8 · Transfers (what staff see)','Tap "Pretend a transfer arrives". Ahmed Ali sends MVR 280 with J-0004 in the remarks. It appears here at once, and the tailor\'s phone pops up, with no slip on Viber. Staff see this page only. You tap Match to record it on J-0004.','sim'],
  ['dues','Step 7 of 8 · Dues','Everyone who still owes money, oldest first. Once you match a transfer, that job\'s balance drops here.'],
  ['reports','Step 8 of 8 · Reports','Pick any dates: orders, counter sales, money collected by Cash, Transfer and Card, expenses by category, and what was ordered. That is the tour. Everything you change here is thrown away when you close the page.']];
-let i=0;const $=s=>document.querySelector(s);
+const MATCH=[
+ ['jobs','BML match 1 of 6 · The job','Ahmed Ali\'s job J-0004 (shirt and trouser) is 280 Rf and he has paid nothing yet. Look at its balance: 280.00 Rf.'],
+ ['transfers','BML match 2 of 6 · A customer pays','Tap "Pretend a transfer arrives" on the right. Ahmed Ali sends 280 Rf by BML with J-0004 in the remarks. Your phone reads the BML alert and the tailor\'s phone pops up. It appears here as Waiting, "maybe J-0004". Nothing is recorded yet.','sim'],
+ ['transfers','BML match 3 of 6 · Tap Match','On the AHMED ALI 280.00 Rf row, tap Match. Only you (the owner) see this button; staff can only look.'],
+ ['bml','BML match 4 of 6 · Check and Record','The amount, sender and reference are filled in. Below, J-0004 is at the top. "Why" says: job no. in remarks, phone app suggested, amount = balance. It is right, so tap Record 280.00 Rf. (If the transfer was not for a job, you would tap Not a sale instead.)'],
+ ['transfers','BML match 5 of 6 · Done','The transfer now says Recorded J-0004. M SHIFA\'s 200 Rf is still Waiting: try it yourself. Match it, then Record on J-0002 (Mariyam Shifa).'],
+ ['jobs','BML match 6 of 6 · The job is paid','J-0004 now has a balance of 0.00 Rf, and the payment shows as Transfer. That is BML match. Tap "Full tour" to see the rest of the portal.']];
+let steps=MATCH,i=0;const $=s=>document.querySelector(s);
 function show(){const s=steps[i];if(location.hash.slice(1)!==s[0])location.hash='#'+s[0];$('#tt').textContent=s[1];$('#tp').textContent=s[2];
- $('#tback').style.visibility=i?'visible':'hidden';$('#tnext').textContent=i===steps.length-1?'Start again':'Next';
- const box=$('#phone');if(i===5){box.innerHTML='<button id="sim" style="background:var(--tape);color:#1d1520">Pretend a transfer arrives</button>';box.className='phone'}else{box.innerHTML='';box.className=''}}
+ $('#tback').style.visibility=i?'visible':'hidden';$('#tnext').textContent=i===steps.length-1?'Start again':'Next';$('#tmode').textContent=steps===MATCH?'Full tour':'BML match tour';
+ const box=$('#phone');if(s[3]==='sim'&&!window.simDone){box.innerHTML='<button id="sim" style="background:var(--tape);color:#1d1520">Pretend a transfer arrives</button>';box.className='phone'}else if(s[3]!=='sim'){box.innerHTML='';box.className=''}}
 document.addEventListener('click',e=>{if(e.target.id==='tnext'){i=(i+1)%steps.length;show()}if(e.target.id==='tback'&&i){i--;show()}
- if(e.target.id==='sim'){window.demoTransfer();$('#phone').innerHTML='<b>Fanaaru BML Alerts</b><br>Fanaaru Tailors: 280.00 Rf received<br>From AHMED ALI · Remarks: J-0004 · Waiting to be matched'}});
+ if(e.target.id==='tmode'){steps=steps===MATCH?FULL:MATCH;i=0;show()}
+ if(e.target.id==='sim'){window.simDone=true;window.demoTransfer();$('#phone').innerHTML='<b>Fanaaru Shop (tailor\'s phone)</b><br>Fanaaru Tailors: 280.00 Rf received<br>From AHMED ALI · Remarks: J-0004'}});
 setTimeout(show,200);
 }
 </script>
