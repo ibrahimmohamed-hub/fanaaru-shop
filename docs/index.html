@@ -96,7 +96,7 @@ const bizField=()=>BIZ<0&&ACCTS().length>1?`<label>Business<select name="biz">${
 const STAT=[['pending','Pending'],['progress','In progress'],['ready','Ready'],['delivered','Delivered'],['cancelled','Cancelled']];
 const METH=['Cash','Transfer','Card'];
 /* Expense categories: each business has its own list (editable on the Expenses page); these are the starting lists */
-const EXDEF=[['Fabric purchase','Threads & accessories','Rent','Electricity & water','Staff salary','Transport & cargo','Repairs','Other'],['Sponge','Staples','Raxin','Transparent Film','Launch fabric','Tools','Rent','Electricity & water','Staff salary','Transport & cargo','Repairs','Other']];
+const EXDEF=[['Fabric purchase','Threads & accessories','Rent','Electricity & water','Staff salary','Transport & cargo','Repairs','Other'],['Materials purchase','Rent','Electricity & water','Staff salary','Transport & cargo','Repairs','Other']];
 const exCats=b=>{const own=(S.shop.expCats||{})[String(b)];return own&&own.length?own:(EXDEF[b]||EXDEF[0])};
 const EXCAT_NOW=()=>BIZ>=0?exCats(BIZ):[...new Set(ACCTS().flatMap((a,i)=>exCats(i)))];
 let db=null,dirty=false,draft={items:[]};
@@ -238,7 +238,7 @@ V.expenses=()=>`<div class="two"><form class="card" data-f="exp"><h2>Record expe
 V.expenses.live=()=>{const l=S.expenses.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,60);
  return l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${l.map(e=>`<tr><td>${fdate(e.date)}</td><td>${esc(e.cat)}</td><td>${esc(e.note)}</td><td class="n">${rf(e.amount)}</td><td><button class="sm del" data-del="expenses:${esc(e.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No expenses yet.</p>'};
 
-V.stock=()=>`<div class="two"><form class="card" data-f="stock"><h2>Add fabric or item</h2><div class="row"><label>Name<input name="name" required placeholder="e.g. White shirting (Lucytex)"></label><label>Unit<select name="unit"><option>m</option><option>yard</option><option>pcs</option><option>roll</option></select></label></div>
+V.stock=()=>`<div class="two"><form class="card" data-f="stock"><h2>Add fabric or item</h2><div class="row"><label>Name<input name="name" required placeholder="e.g. White shirting (Lucytex)"></label><label>Unit<select name="unit"><option>m</option><option>yard</option><option>pcs</option><option>roll</option><option>box</option><option>sheet</option><option>kg</option><option>set</option></select></label></div>
  <div class="row"><label>Quantity now<input name="qty" type="number" step="0.01" value="0"></label><label>Cost per unit (Rf)<input name="cost" type="number" step="0.01" value="0"></label><label>Alert when at or below<input name="alert" type="number" step="0.01" value="5"></label>${bizField()}</div><button>Add to stock</button></form>
  <div class="card"><h2>Stock</h2><div id="live"></div></div></div>`;
 V.stock.live=()=>S.stock.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Value</th><th>Adjust</th></tr></thead><tbody>${S.stock.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<tr><td><b>${esc(s.name)}</b><div class="mute">${rf(s.cost)} per ${esc(s.unit)}</div></td><td class="n ${num(s.qty)<=num(s.alert)?'late':''}">${num(s.qty)} ${esc(s.unit)}</td><td class="n">${rf(num(s.qty)*num(s.cost))}</td>
