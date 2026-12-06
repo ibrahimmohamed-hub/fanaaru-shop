@@ -51,6 +51,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:var(--plum);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-block}
 button.ghost{background:var(--soft);color:var(--ink)}button.sm{min-height:36px;padding:6px 10px;font-size:13px}button.del{background:transparent;color:var(--bad);border:1px solid var(--line)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+body.staff a[href="#new-job"]{display:none}
+.pill.due{background:#fde7c2;color:#7a4b00}.pill.ok{background:#d7f0dc;color:#1d5e2c}.pill.mute{opacity:.7}
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--soft);white-space:nowrap}
 .p-pending{background:#fde7c2;color:#6b4300}.p-progress{background:#d7e6ff;color:#163f80}.p-ready{background:#d4f2df;color:#145230}.p-delivered{background:var(--soft);color:var(--mute)}.p-cancelled{background:#f8d7d5;color:#8a1c14}
 .late{color:var(--bad);font-weight:600}.mute{color:var(--mute);font-size:14px}.empty{color:var(--mute);padding:14px 0}
@@ -77,7 +79,7 @@ const libM={Bust:'36',Waist:'30',Hip:'40',Shoulder:'15',['Sleeve length']:'20',[
 const uniM={Chest:'28',Shoulder:'13',['Sleeve length']:'8',['Shirt length']:'22',Neck:'12.5'};
 const it=(sid,qty,meas,note='')=>({sid,service:SV[sid].name,qty,price:SV[sid].price,unit:'in',meas,note});
 const store={
- config:{shop:{name:'Fanaaru Tailors',phone:'7xx xxxx',addr:'Kulhudhuffushi',accounts:[{name:'Fanaaru Tailors',no:'7730000011111',link:''},{name:'Fanaaru Cushion',no:'7730000022222',link:''}],foot:'Please bring this slip when collecting.',gst:false,next:7}},
+ config:{roles:{staff:['tailor.staff@example.com']},shop:{name:'Fanaaru Tailors',phone:'7xx xxxx',addr:'Kulhudhuffushi',accounts:[{name:'Fanaaru Tailors',no:'7730000011111',link:''},{name:'Fanaaru Cushion',no:'7730000022222',link:''}],foot:'Please bring this slip when collecting.',gst:false,next:7}},
  services:SV,
  customers:{c1:{name:'Ahmed Ali',phone:'7771111',addr:'Kulhudhuffushi',meas:{sv1:shirtM}},c2:{name:'Mariyam Shifa',phone:'7772222',addr:'Kulhudhuffushi',meas:{sv4:libM}},c3:{name:'Hussain Rasheed',phone:'7773333',addr:'Hanimaadhoo',meas:{sv3:uniM}},c4:{name:'Aishath Nazima',phone:'7774444',addr:'Kulhudhuffushi',meas:{}}},
  jobs:{
@@ -93,7 +95,7 @@ const store={
  stock:{k1:{name:'White shirting (Lucytex)',unit:'m',qty:42,cost:38,sell:60,alert:10},k2:{name:'Navy trouser fabric',unit:'m',qty:6,cost:55,alert:8},k3:{name:'Shirt buttons',unit:'pcs',qty:300,cost:0.5,sell:2,alert:50},k8:{name:'School tie',unit:'pcs',qty:25,cost:18,sell:30,code:'1001',alert:5},k9:{name:'Ready-made school shirt (M)',unit:'pcs',qty:12,cost:95,sell:180,code:'1002',alert:3},k4:{name:'Lining cloth',unit:'m',qty:3,cost:25,alert:5},k5:{biz:1,name:'Cushion foam 18x18in',unit:'pcs',qty:12,cost:45,sell:90,alert:6},k10:{biz:1,name:'Ready-made cushion 16in',unit:'pcs',qty:8,cost:60,sell:120,code:'2001',alert:2},k6:{biz:1,name:'Upholstery zips',unit:'pcs',qty:4,cost:6,alert:10},k7:{biz:1,name:'Sofa fabric (grey)',unit:'m',qty:15,cost:70,alert:5}},
  transfers:{t1:{raw:'You have received MVR 100.00 from HUSSAIN RASHEED to 7730000011111. Ref: BLAZ10002 Remarks: J-0003',acctName:'Fanaaru Tailors',amount:100,ref:'BLAZ10002',sender:'HUSSAIN RASHEED',status:'matched',jobId:'j3',jobNo:'J-0003',why:'job number in remarks',date:D(0),time:'10:12',ts:T-2*36e5},
   t3:{raw:'You have received MVR 200.00 from MARIYAM SHIFA to 7730000022222. Ref: BLAZ10004 Remarks: J-0006',amount:200,ref:'BLAZ10004',sender:'MARIYAM SHIFA',acctName:'Fanaaru Cushion',status:'matched',jobId:'j6',jobNo:'J-0006',why:'job number in remarks',date:D(-1),time:'16:05',ts:T-864e5},
-  t2:{raw:'You have received MVR 200.00 from M SHIFA to 7730000011111. Ref: BLAZ10003',acctName:'Fanaaru Tailors',amount:200,ref:'BLAZ10003',sender:'M SHIFA',status:'unmatched',date:D(0),time:'11:40',ts:T-36e5}}
+  t2:{raw:'You have received MVR 200.00 from M SHIFA to 7730000011111. Ref: BLAZ10003',acctName:'Fanaaru Tailors',amount:200,ref:'BLAZ10003',sender:'M SHIFA',status:'unmatched',suggestJobId:'j2',suggestJobNo:'J-0002',suggestWhy:'only job with this balance',date:D(0),time:'11:40',ts:T-36e5}}
 };
 const L=[];let seq=100;
 const snap=(c,o)=>{let e=Object.entries(store[c]||{});if(o)e.sort((a,b)=>o.dir==='desc'?(b[1][o.f]||0)-(a[1][o.f]||0):(a[1][o.f]||0)-(b[1][o.f]||0));return{docs:e.map(([id,d])=>({id,data:()=>JSON.parse(JSON.stringify(d))})),metadata:{fromCache:false}}};
@@ -104,9 +106,9 @@ const col=c=>{const q={o:null,orderBy(f,dir){return{...q,o:{f,dir}}},limit(){ret
  doc:id=>({update:async u=>{apply(store[c][id],u);fire()},delete:async()=>{delete store[c][id];fire()},get:async()=>{const d=(store[c]||{})[id];return{exists:!!d,data:()=>d}}}),
  onSnapshot(f){const o=this.o;const l=()=>f(snap(c,o));L.push(l);l();return()=>{}}};return q};
 window.FIREBASE_CONFIG={apiKey:'demo'};
-window.firebase={initializeApp(){},auth:()=>({onAuthStateChanged:cb=>setTimeout(()=>cb({email:'demo — nothing is saved'}),0),signOut(){}}),
+window.firebase={initializeApp(){},auth:()=>({onAuthStateChanged:cb=>setTimeout(()=>cb({email:'fanaaruinvestment@gmail.com'}),0),signOut(){}}),
  firestore:Object.assign(()=>({enablePersistence:()=>Promise.resolve(),collection:col,
-  doc:p=>({set:async d=>{store.config.shop=JSON.parse(JSON.stringify(d));fire()},onSnapshot:f=>{const l=()=>f({exists:true,data:()=>JSON.parse(JSON.stringify(store.config.shop))});L.push(l);l();return()=>{}}})}),
+  doc:p=>{const k=p.split('/')[1];return{set:async(d,o)=>{store.config[k]=o&&o.merge?{...(store.config[k]||{}),...JSON.parse(JSON.stringify(d))}:JSON.parse(JSON.stringify(d));fire()},onSnapshot:f=>{const l=()=>f({exists:!!store.config[k],data:()=>JSON.parse(JSON.stringify(store.config[k]||{}))});L.push(l);l();return()=>{}}}}}),
   {FieldValue:{increment:n=>({__inc:n})}})};
 /* Demo stand-in for the AI invoice reader */
 window.DEMO_SCAN=b=>b===1?{supplier:'Malé Foam & Fabrics',invoiceNo:'MF-2291',date:D(0),total:1985,paidBy:'Transfer',lines:[
@@ -121,14 +123,11 @@ window.DEMO_SCAN=b=>b===1?{supplier:'Malé Foam & Fabrics',invoiceNo:'MF-2291',d
  {description:'Shirt buttons 12mm (gross)',qty:288,unit:'pcs',amount:175,kind:'stock',stockItem:'Shirt buttons'},
  {description:'Cargo charges',qty:1,amount:350,kind:'expense',category:'Transport & cargo'}]};
 /* What the phone app does when a BML alert arrives */
-window.demoTransfer=()=>{const j=store.jobs.j4,amt=280,ref='BLAZ'+(10010+seq);
- store.payments['n'+(++seq)]={jobId:'j4',cid:'c1',acctName:'Fanaaru Tailors',amount:amt,meth:'Transfer',ref,sender:'AHMED ALI',auto:true,date:D(0),ts:Date.now()};
- j.paid=(j.paid||0)+amt;
- store.transfers['n'+(++seq)]={raw:'You have received MVR 280.00 from AHMED ALI to 7730000011111. Ref: '+ref+' Remarks: J-0004',acctName:'Fanaaru Tailors',amount:amt,ref,sender:'AHMED ALI',status:'matched',jobId:'j4',jobNo:'J-0004',why:'job number in remarks',date:D(0),time:new Date().toTimeString().slice(0,5),ts:Date.now()};
+window.demoTransfer=()=>{const ref='BLAZ'+(10010+seq);
+ store.transfers['n'+(++seq)]={raw:'You have received MVR 280.00 from AHMED ALI to 7730000011111. Ref: '+ref+' Remarks: J-0004',acctName:'Fanaaru Tailors',amount:280,ref,sender:'AHMED ALI',remarks:'J-0004',status:'unmatched',suggestJobId:'j4',suggestJobNo:'J-0004',suggestWhy:'job number in remarks',date:D(0),time:new Date().toTimeString().slice(0,5),ts:Date.now()};
  fire()};
 }
 </script>
-
 </head>
 <body>
 <header>
@@ -142,9 +141,10 @@ window.demoTransfer=()=>{const j=store.jobs.j4,amt=280,ref='BLAZ'+(10010+seq);
 <div id="modal"></div>
 <script>
 {
-const NAV=[['dashboard','Dashboard'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];
+const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
+const OWNERS=['fanaaruinvestment@gmail.com'];let ROLE='owner';
 const COLS=['customers','jobs','sales','expenses','stock','services','payments','transfers'];
-const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{}};
+const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{}};
 const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[]};
 /* Business switch: -1 = both, 0 = first account (Fanaaru Tailors), 1 = second (Fanaaru Cushion) */
 let BIZ=-1;try{const q=new URLSearchParams(location.search).get('biz');if(q)BIZ=q==='cushion'?1:q==='tailors'?0:-1;else{const v=localStorage.getItem('ft-biz');if(v!==null)BIZ=+v}}catch(e){}
@@ -272,16 +272,33 @@ V.bml=()=>{const pend=S.transfers.filter(t=>t.status==='unmatched'||t.status==='
  <div class="row" style="margin-top:10px"><label>Amount (Rf)<input id="bmla" type="number" step="0.01"></label><label>Reference<input id="bmlr"></label><label>Sender<input id="bmls"></label></div>
  <div class="acts"><button type="button" id="bmlgo">Find matching job</button></div><div id="bmlres" style="margin-top:14px"></div></div>
  <div class="card"><h2>Transfers recorded</h2>${(()=>{const l=S.payments.filter(p=>p.meth==='Transfer').sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,30);return l.length?`<table class="stack"><thead><tr><th>Date</th><th>Into</th><th>Job</th><th>Customer</th><th>Reference</th><th class="n">Amount</th></tr></thead><tbody>${l.map(p=>`<tr><td>${fdate(p.date)}</td><td>${esc(p.acctName||(S.jobs.find(j=>j.id===p.jobId)||{}).acctName||'')}</td><td>${esc((S.jobs.find(j=>j.id===p.jobId)||{}).no)}</td><td>${esc(cust(p.cid).name)}</td><td>${esc(p.ref)}</td><td class="n">${rf(p.amount)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No transfers recorded yet.</p>'})()}</div>`};
+
+/* ---------- transfers (owner + staff) ---------- */
+function trWhen(t){return t.ts?new Date(t.ts):new Date((t.date||today())+'T'+(t.time||'00:00'))}
+const TRST={unmatched:['Waiting','due'],check:['Check','due'],matched:['Recorded','ok'],ignored:['Not a sale','mute'],duplicate:['Duplicate','mute']};
+V.transfers=()=>`<div class="card"><h2>Transfers received</h2><p class="mute">${ROLE==='staff'?'Money customers sent by BML transfer. You can show the customer their payment arrived; the owner records it on the job.':'Every BML transfer the phone app saw. Waiting ones are not on any job yet: tap Match to record them as payments.'}</p>
+ <div class="row"><label>Search<input id="trq" placeholder="Name, amount, remarks, job no."></label><label>Show<select id="trf">${opts([['all','All'],['wait','Waiting to match'],['done','Recorded']],'all')}</select></label></div></div><div id="live"></div>`;
+V.transfers.live=()=>{const q=(($('#trq')||{}).value||'').toLowerCase().trim(),f=($('#trf')||{}).value||'all';
+ let l=S.transfers.filter(t=>t.status!=='duplicate');
+ if(f==='wait')l=l.filter(t=>t.status==='unmatched'||t.status==='check');if(f==='done')l=l.filter(t=>t.status==='matched');
+ if(q)l=l.filter(t=>[t.sender,t.remarks,t.raw,t.ref,t.jobNo,t.suggestJobNo,String(t.amount)].join(' ').toLowerCase().includes(q));
+ if(!l.length)return '<div class="card"><p class="empty">No transfers yet. They appear here a few seconds after a customer pays.</p></div>';
+ const days={};l.forEach(t=>{const k=(t.date||today());(days[k]=days[k]||[]).push(t)});
+ return Object.keys(days).sort().reverse().map(k=>{const d=days[k],tot=d.filter(t=>t.status!=='ignored').reduce((a,t)=>a+num(t.amount),0);
+  return `<div class="card"><h3 style="margin:0 0 6px;display:flex;justify-content:space-between"><span>${k===today()?'Today':fdate(k)}</span><span>${rf(tot)} · ${d.length}</span></h3><table class="stack"><thead><tr><th>Time</th><th>Into</th><th>From</th><th>Remarks</th><th class="n">Amount</th><th>Status</th>${ROLE==='owner'?'<th></th>':''}</tr></thead><tbody>${d.map(t=>{const st=TRST[t.status]||[t.status,'mute'];const wait=t.status==='unmatched'||t.status==='check';
+   return `<tr><td>${esc(t.time||'')}</td><td>${esc(t.acctName||'?')}</td><td>${esc(t.sender||'Unknown')}</td><td>${esc(t.remarks||t.ref||'')}</td><td class="n"><b>${rf(t.amount)}</b></td><td><span class="pill ${st[1]}">${st[0]}</span>${t.jobNo?' '+esc(t.jobNo):wait&&t.suggestJobNo?' <span class="mute">maybe '+esc(t.suggestJobNo)+'</span>':''}</td>${ROLE==='owner'?`<td>${wait?`<div class="acts"><button class="sm" data-tmatch="${esc(t.id)}">Match</button><button class="sm ghost" data-tignore="${esc(t.id)}">Not a sale</button></div>`:''}</td>`:''}</tr>`}).join('')}</tbody></table></div>`}).join('')};
 function bmlParse(t){const a=t.match(/(?:MVR|MRF|Rf|Rufiyaa)\.?\s*([\d,]+(?:\.\d{1,2})?)/i)||t.match(/([\d,]+\.\d{2})\s*(?:MVR|Rf)/i);
  const r=t.match(/(?:ref(?:erence)?(?:\s*no)?|txn(?:\s*id)?|transaction(?:\s*id)?)\s*[.:#]?\s*([A-Z0-9][A-Z0-9-]{4,})/i);
  const s=t.match(/from\s+([A-Za-z][A-Za-z .'-]{1,40}?)(?=\s+(?:to|on|ref|for|at|in|via)\b|[.,;\n(]|\s+\d|$)/i);
  const j=t.match(/\bJ\s*-?\s*(\d{1,5})\b/i);
  return{amount:a?num(a[1].replace(/,/g,'')):0,ref:r?r[1]:'',sender:s?s[1].trim():'',job:j?'J-'+j[1].padStart(4,'0'):''}}
 function jobInText(no,t){const m=String(no||'').match(/^([A-Za-z]+)-?0*(\d+)([a-z]?)$/i);if(!m||!t)return false;return new RegExp('(^|[^A-Za-z0-9])'+m[1]+'\\s*-?\\s*0*'+m[2]+m[3]+'(?![0-9a-z])','i').test(t)}
+let bmlSug='';
 function bmlMatch(){const ai=acctFromText($('#bmltx').value);const p={amount:num($('#bmla').value),ref:$('#bmlr').value.trim(),sender:$('#bmls').value.trim(),job:bmlParse($('#bmltx').value).job,acct:ai};bmlP=p;
  const words=p.sender.toLowerCase().split(/\s+/).filter(w=>w.length>2);
  const c=S.jobs.filter(j=>j.status!=='cancelled'&&bal(j)>0).map(j=>{let sc=0,why=[];
   if((p.job&&j.no===p.job)||jobInText(j.no,$('#bmltx').value)){sc+=100;why.push('job no. in remarks')}
+  if(bmlSug&&j.id===bmlSug){sc+=50;why.push('phone app suggested')}
   if(p.amount&&Math.abs(p.amount-bal(j))<.01){sc+=40;why.push('amount = balance')}else if(p.amount&&Math.abs(p.amount-j.total)<.01){sc+=20;why.push('amount = job total')}else if(p.amount&&p.amount<bal(j)){sc+=3}
   if(p.acct>=0&&(j.acct||0)===p.acct&&sc>0){sc+=10;why.push('same account')}
   const nm=(j.custName||'').toLowerCase();const hit=words.filter(w=>nm.includes(w)).length;if(hit){sc+=15*hit;why.push('name matches')}
@@ -330,7 +347,10 @@ V.reports.live=()=>{const a=$('#rf')?.value||'',b=$('#rt')?.value||'9',inR=x=>x.
 V['shop-setup']=()=>{const s=S.shop;return `<form class="card" data-f="shop"><h2>Shop details</h2><div class="row"><label>Shop name<input name="name" value="${esc(s.name||'Fanaaru Tailors')}"></label><label>Phone<input name="phone" value="${esc(s.phone)}"></label></div>
  <div class="row"><label>Address<input name="addr" value="${esc(s.addr||'Kulhudhuffushi')}"></label><label>GST TIN<input name="tin" value="${esc(s.tin)}"></label></div>
  <h3 style="margin:14px 0 4px">BML accounts</h3><p class="mute" style="margin:0 0 8px">Each garment or service is paid into one of these. Slips show the right account, and the phone app tells you which account money arrived in.</p>${[0,1,2].map(i=>{const a=ACCTS()[i]||{};return `<div class="row"><label>Account ${i+1} name${i===2?' (optional)':''}<input name="a${i}name" value="${esc(a.name||'')}"></label><label>Account number<input name="a${i}no" inputmode="numeric" value="${esc(a.no||'')}"></label><label>Payment link (optional, https)<input name="a${i}link" value="${esc(a.link||'')}"></label></div>`}).join('')}
- <div class="row"><label>Footer on slips<input name="foot" value="${esc(s.foot||'Please bring this slip when collecting.')}"></label><label>Charge GST 8% on jobs<select name="gst">${opts([['','No'],['1','Yes']],s.gst?'1':'')}</select></label></div><button>Save details</button></form>
+ <div class="row"><label>Footer on slips<input name="foot" value="${esc(s.foot||'Please bring this slip when collecting.')}"></label><label>Charge GST 8% on jobs<select name="gst">${opts([['','No'],['1','Yes']],s.gst?'1':'')}</select></label></div><h3 style="margin:14px 0 4px">Phone app and staff</h3>
+ <label>When a transfer arrives<select name="autoRecord">${opts([['','Save it and wait for me to match it'],['1','Record it on the job by itself when sure']],s.autoRecord?'1':'')}</select></label>
+ <label style="margin-top:10px">Staff logins (emails, one per line). Staff only see Transfers and cannot change anything.<textarea name="staff" rows="3" placeholder="tailor.fanaaru@gmail.com">${esc((S.roles.staff||[]).join('\n'))}</textarea></label>
+ <button style="margin-top:12px">Save details</button></form>
  <div class="card"><h2>Backup</h2><p class="mute">Copies all records as text you can paste into a file or email to yourself.</p><button class="ghost" data-backup>Copy backup</button></div>`};
 
 /* ---------- slips & modals ---------- */
@@ -392,7 +412,9 @@ H.sale=async(f,el)=>{await add('sales',{biz:f.biz!=null?+f.biz:bizNew(),desc:f.d
 H.exp=async(f,el)=>{await add('expenses',{biz:f.biz!=null?+f.biz:bizNew(),cat:f.cat,amount:num(f.amount),meth:f.meth,date:f.date||today(),note:f.note,ts:Date.now()});el.reset();el.date.value=today()};
 H.stock=async(f,el)=>{await add('stock',{biz:f.biz!=null?+f.biz:bizNew(),sell:num(f.sell),name:f.name.trim(),unit:f.unit,qty:num(f.qty),cost:num(f.cost),alert:num(f.alert)});el.reset()};
 H.svc=async(f,el)=>{await add('services',{name:f.name.trim(),price:num(f.price),lead:num(f.lead),acct:+f.acct||0,meas:f.meas.split(',').map(s=>s.trim()).filter(Boolean)});el.reset()};
-H.shop=async f=>{const accounts=[0,1,2].map(i=>({name:(f['a'+i+'name']||'').trim(),no:(f['a'+i+'no']||'').trim(),link:/^https:\/\//.test((f['a'+i+'link']||'').trim())?f['a'+i+'link'].trim():''})).filter(a=>a.name);await setShop({name:f.name,phone:f.phone,addr:f.addr,tin:f.tin,foot:f.foot,gst:!!f.gst,accounts});note('Shop details saved.')};
+H.shop=async f=>{const accounts=[0,1,2].map(i=>({name:(f['a'+i+'name']||'').trim(),no:(f['a'+i+'no']||'').trim(),link:/^https:\/\//.test((f['a'+i+'link']||'').trim())?f['a'+i+'link'].trim():''})).filter(a=>a.name);await setShop({name:f.name,phone:f.phone,addr:f.addr,tin:f.tin,foot:f.foot,gst:!!f.gst,accounts,autoRecord:!!f.autoRecord});
+ const staff=String(f.staff||'').split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)&&!OWNERS.includes(x));
+ await db.doc('config/roles').set({staff},{merge:true});note('Shop details saved.')};
 
 /* ---------- events ---------- */
 document.addEventListener('keydown',e=>{if(e.target.id==='tq'&&e.key==='Enter'){e.preventDefault();const q=e.target.value.trim().toLowerCase();const s=S.stock.find(x=>String(x.code||'').toLowerCase()===q)||(S.stock.filter(x=>x.name.toLowerCase().includes(q)).length===1?S.stock.find(x=>x.name.toLowerCase().includes(q)):null);if(s){tillAdd(s);cart.q='';e.target.value='';drawTill();$('#tq').focus()}}});
@@ -428,7 +450,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-clo
  if(b.id==='scclear'){scan=null;drawScan();return}
  if(d.inv){showInvoice(d.inv);return}
  if(b.id==='bmlgo')bmlMatch();
- if(d.tmatch){const t=S.transfers.find(x=>x.id===d.tmatch);if(t){$('#bmltx').value=t.raw||'';$('#bmla').value=t.amount||'';$('#bmlr').value=t.ref||'';$('#bmls').value=t.sender||'';dirty=true;bmlMatch();bmlP.tid=t.id;$('#bmltx').scrollIntoView({behavior:'smooth',block:'center'})}}
+ if(d.tmatch&&route()!=='bml'){const id=d.tmatch;location.hash='#bml';setTimeout(()=>{const b=document.querySelector('[data-tmatch="'+id+'"]');if(b)b.click()},60);return}
+ if(d.tmatch){const t=S.transfers.find(x=>x.id===d.tmatch);if(t){$('#bmltx').value=t.raw||'';$('#bmla').value=t.amount||'';$('#bmlr').value=t.ref||'';$('#bmls').value=t.sender||'';dirty=true;bmlSug=t.suggestJobId||'';bmlMatch();bmlP.tid=t.id;$('#bmltx').scrollIntoView({behavior:'smooth',block:'center'})}}
  if(d.tignore)safe(()=>upd('transfers',d.tignore,{status:'ignored'}));
  if(d.bmlpay&&bmlP){const j=S.jobs.find(x=>x.id===d.bmlpay);if(j){const a=num(Math.min(bmlP.amount,bal(j))),ref=bmlP.ref;b.disabled=true;safe(async()=>{await upd('jobs',j.id,{paid:inc(a)});const tid=bmlP.tid;await add('payments',{jobId:j.id,cid:j.cid,acctName:bmlP.acct>=0?acctName(bmlP.acct):(j.acctName||acctName(j.acct||0)),amount:a,meth:'Transfer',ref,sender:bmlP.sender,date:today(),ts:Date.now()});if(tid)await upd('transfers',tid,{status:'matched',jobId:j.id,jobNo:j.no});dirty=false;bmlP=null;render(true);note('BML transfer of '+rf(a)+' recorded for '+j.no+(bmlP===null&&ref?' (ref '+ref+')':'')+'.')})}}
  if(d.sedit)showSEdit(d.sedit);if(d.restock)showRestock(d.restock);if(d.mv)showMove(d.mv);
@@ -564,7 +587,7 @@ async function tillDone(){const t=cartTotals(),pays=METH.map(m=>({meth:m,amount:
  cart={lines:[],disc:0,pays:{Cash:'',Transfer:'',Card:''},cid:'',q:''};drawTill();showReceipt(s);note('Sale '+s.no+' saved: '+rf(s.amount)+(change?' · change '+rf(change):''))}
 
 /* ---------- render ---------- */
-function route(){const r=location.hash.slice(1);return V[r]?r:'dashboard'}
+function route(){const r=location.hash.slice(1);if(ROLE==='staff')return 'transfers';return V[r]?r:'dashboard'}
 function live(){const v=V[route()];if(v.live&&$('#live'))$('#live').innerHTML=v.live()}
 function render(full){const r=route(),v=V[r];
  $('#nav').innerHTML=NAV.map(([k,t])=>`<a href="#${k}" class="${k===r?'on':''}">${t}</a>`).join('');
@@ -574,6 +597,7 @@ function render(full){const r=route(),v=V[r];
  if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();if(r==='till')drawTill();}
  live()}
 $('#tape').innerHTML=Array.from({length:60},(_,i)=>`<span style="left:${i*50+3}px">${i}</span>`).join('');
+document.addEventListener('input',e=>{if(e.target.id==='trq'||e.target.id==='trf')live()});
 addEventListener('hashchange',()=>{dirty=false;modal('');render(true);scrollTo(0,0)});
 if(!window.firebase||!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){note('Firebase is not set up yet — fill in firebase-config.js.');render(true)}
 else{
@@ -582,17 +606,21 @@ else{
  let subs=[];
  firebase.auth().onAuthStateChanged(u=>{subs.forEach(f=>f());subs=[];
   if(!u){showLogin();return}
-  modal('');$('#who').textContent=u.email;
+  modal('');ROLE=OWNERS.includes((u.email||'').toLowerCase())?'owner':'staff';NAV=ROLE==='staff'?[['transfers','Transfers']]:NAV_ALL;document.body.classList.toggle('staff',ROLE==='staff');if(ROLE==='staff'&&route()!=='transfers')history.replaceState(null,'','#transfers');
+  $('#who').textContent=u.email+(ROLE==='staff'?' (staff)':'');
   const timer=setTimeout(()=>note('Can’t reach your saved records yet — check the connection.'),10000);
   const go=()=>render();
-  COLS.forEach(c=>{const q=c==='transfers'?db.collection(c).orderBy('ts','desc').limit(200):db.collection(c);
+  (ROLE==='staff'?['transfers']:COLS).forEach(c=>{const q=c==='transfers'?db.collection(c).orderBy('ts','desc').limit(200):db.collection(c);
    subs.push(q.onSnapshot(s=>{R[c]=s.docs.map(x=>({id:x.id,...x.data()}));refilter();if(!s.metadata.fromCache){clearTimeout(timer);if($('#note').textContent.startsWith('Can’t'))note('')}go()},e=>{clearTimeout(timer);note(e.code==='permission-denied'?'This account ('+u.email+') is not allowed to open the shop records.':'Records could not be loaded ('+e.code+').')}))});
+  if(ROLE==='owner')subs.push(db.doc('config/roles').onSnapshot(s=>{S.roles=s.exists?{...s.data()}:{};go()},()=>{}));
   subs.push(db.doc('config/shop').onSnapshot(s=>{S.shop=s.exists?{...s.data()}:{};refilter();go()},()=>{}));
   render(true)});
 }
 function showLogin(){$('#who').textContent='';modal(`<form data-f="login"><h2>Sign in</h2><p class="mute">Use the shop account set up in Firebase.</p><label>Email<input name="email" type="email" autocomplete="username" required></label><label style="margin-top:10px">Password<input name="pw" type="password" autocomplete="current-password" required></label><p class="late" id="lerr"></p><button>Sign in</button></form>`,true)}
 H.login=async f=>{try{await firebase.auth().signInWithEmailAndPassword(f.email.trim(),f.pw)}catch(e){$('#lerr').textContent='Sign-in failed: '+(e.code||'').replace('auth/','')}};
 document.addEventListener('click',e=>{if(e.target.id==='logout')firebase.auth().signOut()});
+}
+</script>
 }
 </script>
 <div class="tour" id="tour"><div><b id="tt"></b><p id="tp"></p></div><div class="acts"><button class="ghost" id="tback">Back</button><button id="tnext">Next</button></div></div>
@@ -605,15 +633,15 @@ const steps=[
  ['jobs','Step 3 of 8 · Track jobs','Every job moves Pending → In progress → Ready → Delivered. Change the status in the list, tap Pay to take money, or Slip for a slip you can paste into WhatsApp.'],
  ['customers','Step 4 of 8 · Customers','Each customer keeps their measurements for every garment, their jobs and what they owe. Tap Measurements on Mariyam Shifa.'],
  ['bml','Step 5 of 8 · BML transfer that needs you','The phone app saw MVR 200 from "M SHIFA" with no job number, so it could not be sure. Tap Match, then Record on J-0002 (Mariyam Shifa).'],
- ['bml','Step 6 of 8 · BML transfer handled by itself','Tap "Pretend a transfer arrives". Ahmed Ali sends MVR 280 with J-0004 in the remarks: the phone app alerts you and records it on the job with no tap.'],
- ['dues','Step 7 of 8 · Dues','Everyone who still owes money, oldest first. J-0004 has disappeared from here after the automatic transfer.'],
+ ['transfers','Step 6 of 8 · Transfers (what staff see)','Tap "Pretend a transfer arrives". Ahmed Ali sends MVR 280 with J-0004 in the remarks. It appears here at once, and the tailor\'s phone pops up, with no slip on Viber. Staff see this page only. You tap Match to record it on J-0004.'],
+ ['dues','Step 7 of 8 · Dues','Everyone who still owes money, oldest first. Once you match a transfer, that job\'s balance drops here.'],
  ['reports','Step 8 of 8 · Reports','Pick any dates: orders, counter sales, money collected by Cash, Transfer and Card, expenses by category, and what was ordered. That is the tour. Everything you change here is thrown away when you close the page.']];
 let i=0;const $=s=>document.querySelector(s);
 function show(){const s=steps[i];if(location.hash.slice(1)!==s[0])location.hash='#'+s[0];$('#tt').textContent=s[1];$('#tp').textContent=s[2];
  $('#tback').style.visibility=i?'visible':'hidden';$('#tnext').textContent=i===steps.length-1?'Start again':'Next';
  const box=$('#phone');if(i===5){box.innerHTML='<button id="sim" style="background:var(--tape);color:#1d1520">Pretend a transfer arrives</button>';box.className='phone'}else{box.innerHTML='';box.className=''}}
 document.addEventListener('click',e=>{if(e.target.id==='tnext'){i=(i+1)%steps.length;show()}if(e.target.id==='tback'&&i){i--;show()}
- if(e.target.id==='sim'){window.demoTransfer();$('#phone').innerHTML='<b>Fanaaru BML Alerts</b><br>Fanaaru Tailors: 280.00 Rf received → J-0004<br>Ahmed Ali · recorded automatically (job number in remarks)';setTimeout(()=>{location.hash='#jobs';setTimeout(()=>{location.hash='#bml'},50)},300)}});
+ if(e.target.id==='sim'){window.demoTransfer();$('#phone').innerHTML='<b>Fanaaru BML Alerts</b><br>Fanaaru Tailors: 280.00 Rf received<br>From AHMED ALI · Remarks: J-0004 · Waiting to be matched'}});
 setTimeout(show,200);
 }
 </script>

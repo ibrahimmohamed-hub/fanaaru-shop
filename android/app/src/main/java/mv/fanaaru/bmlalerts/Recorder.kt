@@ -49,13 +49,16 @@ object Recorder {
                 ?.map { (it["name"] as? String ?: "") to (it["no"] as? String ?: "") } ?: emptyList()
             val ai = Parser.account(raw, accts.map { it.second })
             val acctName = if (ai >= 0) accts[ai].first else ""
+            val autoRecord = shop.getBoolean("autoRecord") == true
+            val remarks = Regex("(?:remarks?|purpose|narration|description)\\s*[:\\-]?\\s*(.+)$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+                .find(raw)?.groupValues?.get(1)?.trim() ?: ""
             val now = LocalDateTime.now()
             val date = now.format(DateTimeFormatter.ISO_LOCAL_DATE)
             val time = now.format(DateTimeFormatter.ofPattern("HH:mm"))
             val rec = hashMapOf<String, Any>(
                 "raw" to raw, "amount" to p.amount, "ref" to p.ref, "sender" to p.sender,
                 "pkg" to pkg, "date" to date, "time" to time, "ts" to System.currentTimeMillis(),
-                "acctName" to acctName
+                "acctName" to acctName, "remarks" to remarks
             )
             if (p.ref.isNotEmpty() &&
                 !db.collection("payments").whereEqualTo("ref", p.ref).limit(1).get().await().isEmpty
@@ -87,7 +90,15 @@ object Recorder {
             }
 
             val m = match
-            if (m != null) {
+            val head = if (acctName.isEmpty()) "" else "$acctName: "
+            if (m != null && !autoRecord) {
+                rec["status"] = "unmatched"; rec["suggestJobId"] = m.id; rec["suggestJobNo"] = m.no; rec["suggestWhy"] = why
+                tref.set(rec).await()
+                Alerts.show(c, "$head${money(p.amount)} received", listOf(
+                    "From ${p.sender.ifEmpty { "unknown sender" }}", if (remarks.isNotEmpty()) "Remarks: $remarks" else "",
+                    "Looks like ${m.no} (${m.cust})", "Waiting to be matched in the portal").filter { it.isNotEmpty() }.joinToString(" · "))
+                Store.log(c, "Saved ${money(p.amount)} for matching (suggested ${m.no})")
+            } else if (m != null) {
                 val pay = min(p.amount, m.bal)
                 val batch = db.batch()
                 batch.set(db.collection("payments").document(), hashMapOf(
@@ -103,7 +114,9 @@ object Recorder {
                 Store.log(c, "Recorded ${money(pay)} on ${m.no} ($why)")
             } else {
                 rec["status"] = "unmatched"; tref.set(rec).await()
-                Alerts.show(c, "${if (acctName.isEmpty()) "" else "$acctName: "}${money(p.amount)} received — please match", "${p.sender.ifEmpty { "Sender unknown" }}. Open BML match in the portal to choose the job.")
+                Alerts.show(c, "$head${money(p.amount)} received", listOf(
+                    "From ${p.sender.ifEmpty { "unknown sender" }}", if (remarks.isNotEmpty()) "Remarks: $remarks" else "",
+                    "Waiting to be matched in the portal").filter { it.isNotEmpty() }.joinToString(" · "))
                 Store.log(c, "Needs matching: ${money(p.amount)} from ${p.sender.ifEmpty { "?" }}")
             }
             return true

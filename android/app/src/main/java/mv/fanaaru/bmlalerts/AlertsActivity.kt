@@ -31,6 +31,7 @@ class AlertsActivity : Activity() {
     private lateinit var log: TextView
     private lateinit var pendingBtn: Button
     private lateinit var testOut: TextView
+    private lateinit var watchBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +50,11 @@ class AlertsActivity : Activity() {
         pw = EditText(this).apply { hint = "Password"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         signBtn = button("Sign in") { signInOrOut() }
         col.addView(email); col.addView(pw); col.addView(signBtn)
+
+        col.addView(text("Staff phone", 18f, true))
+        col.addView(text("Turn this on for a phone WITHOUT the BML app. It shows a pop-up for every transfer the shop receives.", 13f))
+        watchBtn = button("") { TransferWatch.setEnabled(this, !TransferWatch.enabled(this)); refresh() }
+        col.addView(watchBtn)
 
         col.addView(text("2. Permissions", 18f, true))
         col.addView(button("Allow notification access") {
@@ -107,7 +113,7 @@ class AlertsActivity : Activity() {
             signBtn.isEnabled = true; pw.setText("")
             if (!it.isSuccessful) status.text = "Sign-in failed: ${it.exception?.message}"
             else ui.launch { withContext(Dispatchers.IO) { Recorder.retryPending(this@AlertsActivity) }; refresh() }
-            if (it.isSuccessful) refresh()
+            if (it.isSuccessful) { if (TransferWatch.enabled(this)) TransferWatch.setEnabled(this, true); refresh() }
         }
     }
 
@@ -118,13 +124,15 @@ class AlertsActivity : Activity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         status.text = listOf(
             if (user != null) "✓ Signed in as ${user.email}" else "✗ Not signed in",
-            if (listening) "✓ Reading notifications" else "✗ Notification access is off",
+            if (listening) "✓ Reading BML notifications" else "· Not reading BML notifications (fine on a staff phone)",
             if (alertsOk) "✓ Alerts allowed" else "✗ Alerts are blocked",
             if (Settings.canDrawOverlays(this)) "✓ Pop-up over other apps allowed" else "✗ Pop-up over other apps is off",
+            if (TransferWatch.enabled(this)) "✓ Staff pop-ups on (this phone shows every transfer)" else "· Staff pop-ups off",
         ).joinToString("\n")
         email.visibility = if (user == null) View.VISIBLE else View.GONE
         pw.visibility = email.visibility
         signBtn.text = if (user == null) "Sign in" else "Sign out"
+        watchBtn.text = if (TransferWatch.enabled(this)) "Transfer pop-ups ON (tap to turn off)" else "Turn on transfer pop-ups"
         val n = Store.pendingCount(this)
         pendingBtn.visibility = if (n > 0) View.VISIBLE else View.GONE
         pendingBtn.text = "Send $n waiting alert(s) now"

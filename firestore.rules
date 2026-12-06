@@ -1,14 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only these sign-in emails can read or change shop records.
-    // Add staff emails to the list when they need access.
-    function isShop() {
-      return request.auth != null
-        && request.auth.token.email in ['fanaaruinvestment@gmail.com'];
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && request.auth.token.email in ['fanaaruinvestment@gmail.com']; }
+    function isStaff() {
+      return signedIn() && exists(/databases/$(database)/documents/config/roles)
+        && request.auth.token.email in get(/databases/$(database)/documents/config/roles).data.staff;
     }
-    match /{document=**} {
-      allow read, write: if isShop();
-    }
+    // Owner: everything. Staff: can only look at transfers and shop setup; cannot change anything.
+    match /{document=**} { allow read, write: if isOwner(); }
+    match /transfers/{id} { allow read: if isStaff(); }
+    match /config/{doc} { allow read: if isStaff(); }
   }
 }
