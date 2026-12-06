@@ -110,6 +110,7 @@ window.firebase={initializeApp(){},auth:()=>({onAuthStateChanged:cb=>setTimeout(
  firestore:Object.assign(()=>({enablePersistence:()=>Promise.resolve(),collection:col,
   doc:p=>{const k=p.split('/')[1];return{set:async(d,o)=>{store.config[k]=o&&o.merge?{...(store.config[k]||{}),...JSON.parse(JSON.stringify(d))}:JSON.parse(JSON.stringify(d));fire()},onSnapshot:f=>{const l=()=>f({exists:!!store.config[k],data:()=>JSON.parse(JSON.stringify(store.config[k]||{}))});L.push(l);l();return()=>{}}}}}),
   {FieldValue:{increment:n=>({__inc:n})}})};
+window.DEMO_SLIP=()=>({isTransferSlip:true,amount:200,reference:'BLAZ10003',sender:'MARIYAM SHIFA',fromAccount:'7730****4411',toName:'FANAARU TAILORS',toAccount:'7730000011111',remarks:'',date:D(0),time:'11:40',status:'Success'});
 /* Demo stand-in for the AI invoice reader */
 window.DEMO_SCAN=b=>b===1?{supplier:'Malé Foam & Fabrics',invoiceNo:'MF-2291',date:D(0),total:1985,paidBy:'Transfer',lines:[
  {description:'Foam sheet 18x18x4in',qty:10,unit:'sheet',amount:900,kind:'stock',stockItem:'Cushion foam 18x18in'},
@@ -268,6 +269,7 @@ let bmlP=null;
 V.bml=()=>{const pend=S.transfers.filter(t=>t.status==='unmatched'||t.status==='check');return `<div class="card"><h2>From the phone app</h2>${pend.length?`<p class="mute">These transfers arrived but the app could not be sure which job they pay for.</p><table class="stack"><thead><tr><th>Received</th><th>Into</th><th>Sender</th><th>Reference</th><th class="n">Amount</th><th></th></tr></thead><tbody>${pend.map(t=>`<tr><td>${esc(t.date)} ${esc(t.time)}</td><td>${esc(t.acctName||'?')}</td><td>${esc(t.sender)}</td><td>${esc(t.ref)}</td><td class="n">${rf(t.amount)}</td><td><div class="acts"><button class="sm" data-tmatch="${esc(t.id)}">Match</button><button class="sm ghost" data-tignore="${esc(t.id)}">Not a sale</button></div></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nothing waiting. Transfers the app matched by itself are already on their jobs.</p>'}
  <details style="margin-top:10px"><summary class="mute">Last 20 alerts the app saw</summary><table><tbody>${S.transfers.slice(0,20).map(t=>`<tr><td class="mute">${esc(t.date)} ${esc(t.time)}</td><td>${esc(t.acctName||'')}</td><td>${esc(t.status)}${t.jobNo?' · '+esc(t.jobNo):''}</td><td style="font-size:13px">${esc(t.raw)}</td></tr>`).join('')}</tbody></table></details></div>
  <div class="card"><h2>Match a BML transfer</h2><p class="mute">Copy the BML alert (SMS, app notification or email) and paste it here. The portal reads the amount, reference and sender, then shows which job it pays for. Nothing is recorded until you tap a job.</p>
+ <div class="acts" style="margin:4px 0 10px"><label class="btn" style="cursor:pointer">📷 Upload transfer slip<input type="file" id="slipf" accept="image/*,application/pdf" hidden></label><span class="mute" id="slipst">A photo or screenshot of the customer's BML slip. The portal reads it and finds the job.</span></div><div id="slipimg"></div>
  <label>BML alert text<textarea id="bmltx" rows="4" placeholder="e.g. You have received MVR 250.00 from AHMED ALI to 7730000000123. Ref: BLAZ12345678 Remarks: J-0004"></textarea></label>
  <div class="row" style="margin-top:10px"><label>Amount (Rf)<input id="bmla" type="number" step="0.01"></label><label>Reference<input id="bmlr"></label><label>Sender<input id="bmls"></label></div>
  <div class="acts"><button type="button" id="bmlgo">Find matching job</button></div><div id="bmlres" style="margin-top:14px"></div></div>
@@ -423,7 +425,7 @@ document.addEventListener('input',e=>{if(e.target.closest('form')||/^bml/.test(e
  if(e.target.id==='tq'){cart.q=e.target.value;dirty=true;const g=$('#tgrid');if(g){const keep=e.target;drawTill();keep.focus()}}
  if(e.target.dataset&&e.target.dataset.tp){cart.pays[e.target.dataset.tp]=e.target.value;dirty=true;const id=e.target.dataset.tp,pos=e.target.selectionStart;drawTill();const ni=document.querySelector('[data-tp="'+id+'"]');if(ni){ni.focus();try{ni.setSelectionRange(pos,pos)}catch(_){}}}
  if(e.target.id==='bmltx'){const p=bmlParse(e.target.value);if(p.amount)$('#bmla').value=p.amount;if(p.ref)$('#bmlr').value=p.ref;if(p.sender)$('#bmls').value=p.sender;if(p.amount)bmlMatch()}if(['fq','cq','rf','rt'].includes(e.target.id)){if(e.target.id==='fq')sessionStorageSet('jq',e.target.value);live()}if(e.target.name==='discount')drawItems()});
-document.addEventListener('change',e=>{const t=e.target;
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='slipf'&&t.files&&t.files[0]){readSlip(t.files[0]);t.value='';return}
  if(t.id==='fs'){sessionStorageSet('js',t.value);live()}
  if(t.id==='jsv'||t.id==='jcid'){if(t.id==='jcid')draft.cid=t.value;measBox()}
  if(t.dataset.status)safe(()=>upd('jobs',t.dataset.status,{status:t.value}))
@@ -475,6 +477,33 @@ function sessionStorageSet(k,v){try{sessionStorage.setItem('ft-'+k,v)}catch(e){}
 /* ---------- scan invoice ---------- */
 const FBV='13.4.0',AI_MODEL='gemini-3.5-flash-lite';
 let scan=null,bizScan=null;/* {file,mime,data,preview,result,biz,err,busy} */
+
+/* ---------- transfer slip reader ---------- */
+async function slipModel(){if(slipModel.m)return slipModel.m;await aiModel();
+ const base='https://www.gstatic.com/firebasejs/'+FBV+'/';const [{getApp},{getAI,getGenerativeModel,GoogleAIBackend,Schema:S_}]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-ai.js')]);
+ const schema=S_.object({properties:{isTransferSlip:S_.boolean(),amount:S_.number(),reference:S_.string(),sender:S_.string(),fromAccount:S_.string(),toName:S_.string(),toAccount:S_.string(),remarks:S_.string(),date:S_.string(),time:S_.string(),status:S_.string()},optionalProperties:['reference','sender','fromAccount','toName','toAccount','remarks','date','time','status']});
+ slipModel.m=getGenerativeModel(getAI(getApp('scan'),{backend:new GoogleAIBackend()}),{model:AI_MODEL,generationConfig:{responseMimeType:'application/json',responseSchema:schema,temperature:0}});return slipModel.m}
+const SLIP_PROMPT=`This is a picture of a bank transfer slip or receipt from the Maldives (usually Bank of Maldives / BML, sometimes MIB or another bank). Read it exactly.
+amount: the amount transferred in MVR (number only). reference: the transaction reference / ref no. sender: the name of the person or account the money came FROM. fromAccount: their account number if shown. toName and toAccount: who received it and the account number (may be partly masked). remarks: the remarks / purpose / narration text. date as YYYY-MM-DD, time as HH:MM (24h). status: e.g. Success / Completed / Pending / Failed.
+isTransferSlip false if the picture is not a transfer slip. Do not invent values; leave a field empty if it is not shown.`;
+async function readSlip(file){const st=$('#slipst');st.textContent='Reading the slip…';
+ try{const part=await fileToPart(file);$('#slipimg').innerHTML=part.preview?`<img src="${part.preview}" alt="Transfer slip" style="max-width:220px;max-height:260px;border-radius:8px;margin-bottom:8px">`:'';
+  let r;if(window.DEMO_SLIP){await new Promise(x=>setTimeout(x,900));r=window.DEMO_SLIP()}
+  else{const m=await slipModel();const out=await m.generateContent([{text:SLIP_PROMPT},{inlineData:{mimeType:part.mime,data:part.data}}]);r=JSON.parse(out.response.text())}
+  if(r.isTransferSlip===false||!num(r.amount)){st.textContent='That does not look like a transfer slip. Try a clearer photo or screenshot.';return}
+  const raw=`Transfer slip: MVR ${num(r.amount).toFixed(2)} from ${r.sender||'?'}${r.fromAccount?' ('+r.fromAccount+')':''} to ${r.toName||''} ${r.toAccount||''}. Ref: ${r.reference||'-'}${r.remarks?' Remarks: '+r.remarks:''}${r.date?' Date: '+r.date+' '+(r.time||''):''}${r.status?' Status: '+r.status:''}`;
+  $('#bmltx').value=raw;$('#bmla').value=num(r.amount);$('#bmlr').value=r.reference||'';$('#bmls').value=r.sender||'';dirty=true;
+  // Is this money already in the Transfers list from the phone app? Then recording uses that transfer, so it is not counted twice.
+  const sw=String(r.sender||'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2);
+  const cand=S.transfers.filter(t=>(t.status==='unmatched'||t.status==='check')&&Math.abs(num(t.amount)-num(r.amount))<.01).map(t=>{let sc=0;if(r.reference&&t.ref&&t.ref.toUpperCase()===r.reference.toUpperCase())sc+=100;const ts=String(t.sender||'').toLowerCase();sc+=sw.filter(w=>ts.includes(w)).length*10;if(r.date&&t.date===r.date)sc+=5;return{t,sc}}).sort((a,b)=>b.sc-a.sc);
+  const done=r.reference&&S.payments.find(p=>p.ref&&p.ref.toUpperCase()===String(r.reference).toUpperCase());
+  const tr=cand.length&&(cand[0].sc>0||cand.length===1)?cand[0].t:null;
+  bmlSug=tr?tr.suggestJobId||'':'';bmlMatch();if(tr)bmlP.tid=tr.id;
+  const bad=r.status&&/fail|pend|reject|cancel/i.test(r.status);
+  st.innerHTML=done?`<span class="late">This reference (${esc(r.reference)}) is already recorded on a job. Check before recording again.</span>`
+   :(bad?`<span class="late">The slip says "${esc(r.status)}". Make sure the money really arrived.</span> `:'')+(tr?`Slip read. It matches the transfer received ${esc(tr.date)} ${esc(tr.time)} from ${esc(tr.sender)}; recording will mark that one Recorded.`
+   :(S.transfers.length?`Slip read. <b>No matching transfer from the phone app yet</b>; if you record it, check that the money is in the account.`:'Slip read. Check the details, then tap Record on the right job.'));
+ }catch(e){st.textContent='Could not read the slip: '+(e.message||e)}}
 async function aiModel(){
  if(window.DEMO_SCAN)return null;
  if(aiModel.m)return aiModel.m;
@@ -619,8 +648,6 @@ else{
 function showLogin(){$('#who').textContent='';modal(`<form data-f="login"><h2>Sign in</h2><p class="mute">Use the shop account set up in Firebase.</p><label>Email<input name="email" type="email" autocomplete="username" required></label><label style="margin-top:10px">Password<input name="pw" type="password" autocomplete="current-password" required></label><p class="late" id="lerr"></p><button>Sign in</button></form>`,true)}
 H.login=async f=>{try{await firebase.auth().signInWithEmailAndPassword(f.email.trim(),f.pw)}catch(e){$('#lerr').textContent='Sign-in failed: '+(e.code||'').replace('auth/','')}};
 document.addEventListener('click',e=>{if(e.target.id==='logout')firebase.auth().signOut()});
-}
-</script>
 }
 </script>
 <div class="tour" id="tour"><div><b id="tt"></b><p id="tp"></p></div><div class="acts"><button class="ghost" id="tmode">Full tour</button><button class="ghost" id="tback">Back</button><button id="tnext">Next</button></div></div>
