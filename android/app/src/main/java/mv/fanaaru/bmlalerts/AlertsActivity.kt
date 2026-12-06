@@ -57,6 +57,15 @@ class AlertsActivity : Activity() {
         col.addView(button("Allow this app's alerts") {
             if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         })
+        col.addView(button("Allow pop-up over other apps") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
+        })
+        if (Build.VERSION.SDK_INT >= 34) col.addView(button("Allow pop-up on the lock screen") {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName")))
+        })
+        col.addView(button("Test pop-up") {
+            Alerts.show(this, "Fanaaru Tailors: 1.00 Rf received → NOL-012", "Test only, nothing was recorded. This is how a BML payment alert will look.")
+        })
         col.addView(button("Keep running in the background (battery)") {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         })
@@ -111,6 +120,7 @@ class AlertsActivity : Activity() {
             if (user != null) "✓ Signed in as ${user.email}" else "✗ Not signed in",
             if (listening) "✓ Reading notifications" else "✗ Notification access is off",
             if (alertsOk) "✓ Alerts allowed" else "✗ Alerts are blocked",
+            if (Settings.canDrawOverlays(this)) "✓ Pop-up over other apps allowed" else "✗ Pop-up over other apps is off",
         ).joinToString("\n")
         email.visibility = if (user == null) View.VISIBLE else View.GONE
         pw.visibility = email.visibility

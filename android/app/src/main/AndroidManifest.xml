@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:label="Fanaaru Shop"
@@ -17,6 +20,10 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".PopupActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar"
+            android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"
+            android:showWhenLocked="true" android:turnScreenOn="true" />
         <activity android:name=".AlertsActivity" android:label="BML alerts setup" android:exported="false" />
 
         <provider
