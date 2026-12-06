@@ -77,6 +77,7 @@ class MainActivity : Activity() {
         setContentView(web)
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl(PORTAL + (intent.getStringExtra("hash") ?: ""))
+        Updater.check(this, intent.getBooleanExtra("update", false))
     }
 
     @Deprecated("Deprecated in Java")
@@ -98,6 +99,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra("hash")?.let { web.loadUrl(PORTAL + it) }
+        if (intent.getBooleanExtra("update", false)) Updater.check(this, true)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -114,6 +116,7 @@ class MainActivity : Activity() {
         menu.add(0, 1, 0, "BML alerts setup")
         menu.add(0, 2, 1, "Reload")
         menu.add(0, 3, 2, "Open in browser")
+        menu.add(0, 4, 3, "Check for app update")
         return true
     }
 
@@ -121,6 +124,7 @@ class MainActivity : Activity() {
         when (item.itemId) {
             1 -> startActivity(Intent(this, AlertsActivity::class.java))
             2 -> web.reload()
+            4 -> Updater.check(this, true)
             3 -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url ?: PORTAL))) } catch (_: Exception) { }
             else -> return super.onOptionsItemSelected(item)
         }

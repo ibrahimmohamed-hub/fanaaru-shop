@@ -35,6 +35,8 @@ class TransferWatch : Service() {
     }
 
     private var reg: ListenerRegistration? = null
+    private val loop = android.os.Handler(android.os.Looper.getMainLooper())
+    private val upd = object : Runnable { override fun run() { Updater.notifyIfNewer(this@TransferWatch); loop.postDelayed(this, 6 * 3600_000L) } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,6 +52,7 @@ class TransferWatch : Service() {
             .setOngoing(true).setContentIntent(open).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7, n)
         if (reg == null) listen()
+        loop.removeCallbacks(upd); loop.post(upd)
         return START_STICKY
     }
 
@@ -81,7 +84,7 @@ class TransferWatch : Service() {
             }
     }
 
-    override fun onDestroy() { reg?.remove(); reg = null; super.onDestroy() }
+    override fun onDestroy() { loop.removeCallbacks(upd); reg?.remove(); reg = null; super.onDestroy() }
 }
 
 /** Restarts transfer pop-ups after the phone restarts. */
