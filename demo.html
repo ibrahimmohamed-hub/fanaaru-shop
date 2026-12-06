@@ -99,15 +99,27 @@ const L=[];let seq=100;
 const snap=(c,o)=>{let e=Object.entries(store[c]||{});if(o)e.sort((a,b)=>o.dir==='desc'?(b[1][o.f]||0)-(a[1][o.f]||0):(a[1][o.f]||0)-(b[1][o.f]||0));return{docs:e.map(([id,d])=>({id,data:()=>JSON.parse(JSON.stringify(d))})),metadata:{fromCache:false}}};
 const fire=()=>setTimeout(()=>L.forEach(l=>l()),0);
 const apply=(d,u)=>{for(const k in u){const v=u[k];d[k]=v&&v.__inc!==undefined?(+d[k]||0)+v.__inc:v}};
-const col=c=>{const q={o:null,orderBy(f,dir){return{...q,o:{f,dir}}},limit(){return this},
+const col=c=>{const q={o:null,orderBy(f,dir){return{...q,o:{f,dir}}},limit(){return this},where(){return{...this,get:async()=>({docs:[]})}},
  add:async d=>{const id='n'+(++seq);(store[c]=store[c]||{})[id]=JSON.parse(JSON.stringify(d));fire();return{id}},
- doc:id=>({update:async u=>{apply(store[c][id],u);fire()},delete:async()=>{delete store[c][id];fire()}}),
+ doc:id=>({update:async u=>{apply(store[c][id],u);fire()},delete:async()=>{delete store[c][id];fire()},get:async()=>{const d=(store[c]||{})[id];return{exists:!!d,data:()=>d}}}),
  onSnapshot(f){const o=this.o;const l=()=>f(snap(c,o));L.push(l);l();return()=>{}}};return q};
 window.FIREBASE_CONFIG={apiKey:'demo'};
 window.firebase={initializeApp(){},auth:()=>({onAuthStateChanged:cb=>setTimeout(()=>cb({email:'demo — nothing is saved'}),0),signOut(){}}),
  firestore:Object.assign(()=>({enablePersistence:()=>Promise.resolve(),collection:col,
   doc:p=>({set:async d=>{store.config.shop=JSON.parse(JSON.stringify(d));fire()},onSnapshot:f=>{const l=()=>f({exists:true,data:()=>JSON.parse(JSON.stringify(store.config.shop))});L.push(l);l();return()=>{}}})}),
   {FieldValue:{increment:n=>({__inc:n})}})};
+/* Demo stand-in for the AI invoice reader */
+window.DEMO_SCAN=b=>b===1?{supplier:'Malé Foam & Fabrics',invoiceNo:'MF-2291',date:D(0),total:1985,paidBy:'Transfer',lines:[
+ {description:'Foam sheet 18x18x4in',qty:10,unit:'sheet',amount:900,kind:'stock',stockItem:'Cushion foam 18x18in'},
+ {description:'Sofa fabric grey 140cm',qty:8,unit:'m',amount:560,kind:'stock',stockItem:'Sofa fabric (grey)'},
+ {description:'Upholstery zips 18in',qty:20,unit:'pcs',amount:125,kind:'stock',stockItem:'Upholstery zips'},
+ {description:'Cargo to Kulhudhuffushi',qty:1,amount:400,kind:'expense',category:'Transport & cargo'}]}
+ :{supplier:'Hulhumalé Textiles',invoiceNo:'HT-10458',date:D(0),total:3140,paidBy:'Transfer',lines:[
+ {description:'White shirting Lucytex 150cm',qty:40,unit:'m',amount:1520,kind:'stock',stockItem:'White shirting (Lucytex)'},
+ {description:'Navy gaberdine trouser fabric',qty:15,unit:'m',amount:825,kind:'stock',stockItem:'Navy trouser fabric'},
+ {description:'Polyester thread cone white',qty:6,unit:'cone',amount:270,kind:'stock',stockItem:'Thread - white'},
+ {description:'Shirt buttons 12mm (gross)',qty:288,unit:'pcs',amount:175,kind:'stock',stockItem:'Shirt buttons'},
+ {description:'Cargo charges',qty:1,amount:350,kind:'expense',category:'Transport & cargo'}]};
 /* What the phone app does when a BML alert arrives */
 window.demoTransfer=()=>{const j=store.jobs.j4,amt=280,ref='BLAZ'+(10010+seq);
  store.payments['n'+(++seq)]={jobId:'j4',cid:'c1',acctName:'Fanaaru Tailors',amount:amt,meth:'Transfer',ref,sender:'AHMED ALI',auto:true,date:D(0),ts:Date.now()};
@@ -130,7 +142,7 @@ window.demoTransfer=()=>{const j=store.jobs.j4,amt=280,ref='BLAZ'+(10010+seq);
 <div id="modal"></div>
 <script>
 {
-const NAV=[['dashboard','Dashboard'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];
+const NAV=[['dashboard','Dashboard'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];
 const COLS=['customers','jobs','sales','expenses','stock','services','payments','transfers'];
 const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{}};
 const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[]};
@@ -285,14 +297,14 @@ V.sales.live=()=>{const rows=[...S.sales.map(s=>({d:s.date,ts:s.ts,w:s.desc,m:s.
 V.expenses=()=>`<div class="two"><form class="card" data-f="exp"><h2>Record expense</h2><div class="row"><label>Category<select name="cat">${opts(EXCAT_NOW().map(c=>[c,c]))}</select></label><label>Amount (Rf)<input name="amount" type="number" step="0.01" min="0" required></label></div>
  <div class="row"><label>Paid by<select name="meth">${opts(METH.map(m=>[m,m]))}</select></label><label>Date<input name="date" type="date" value="${today()}"></label></div><div class="row"><label>Note<input name="note"></label>${bizField()}</div><button>Save expense</button>
  ${BIZ>=0?`<details style="margin-top:14px"><summary class="mute">Edit ${esc(acctName(BIZ))} expense categories</summary><label style="margin-top:8px">One category per line<textarea id="excats" rows="8">${esc(exCats(BIZ).join('\n'))}</textarea></label><button type="button" class="ghost" data-savecats style="margin-top:8px">Save categories</button></details>`:'<p class="mute" style="margin-top:12px">Switch to one business to edit its categories.</p>'}</form>
- <div class="card"><h2>Recent expenses</h2><div id="live"></div></div></div>`;
+ <div class="card"><div class="acts" style="justify-content:space-between"><h2 style="margin:0">Recent expenses</h2><a class="btn" href="#scan">Scan invoice</a></div><div id="live"></div></div></div>`;
 V.expenses.live=()=>{const all=S.expenses.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));const l=all.filter(e=>!e.stock).slice(0,60),sp=all.filter(e=>e.stock).slice(0,20);
- const spl=sp.length?`<h3 style="margin:18px 0 6px">Bought into stock</h3><p class="mute" style="margin:0 0 6px">Counted as stock purchases in Reports, not as expenses.</p><table class="stack"><thead><tr><th>Date</th><th>Item</th><th class="n">Paid</th></tr></thead><tbody>${sp.map(e=>`<tr><td>${fdate(e.date)}</td><td>${esc(e.note)}</td><td class="n">${rf(e.amount)}</td></tr>`).join('')}</tbody></table>`:'';
- return l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${l.map(e=>`<tr><td>${fdate(e.date)}</td><td>${esc(e.cat)}</td><td>${esc(e.note)}</td><td class="n">${rf(e.amount)}</td><td><div class="acts"><button class="sm ghost" data-mv="${esc(e.id)}">Move to stock</button><button class="sm del" data-del="expenses:${esc(e.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>${spl}`:'<p class="empty">No expenses yet.</p>'+spl};
+ const spl=sp.length?`<h3 style="margin:18px 0 6px">Bought into stock</h3><p class="mute" style="margin:0 0 6px">Counted as stock purchases in Reports, not as expenses.</p><table class="stack"><thead><tr><th>Date</th><th>Item</th><th class="n">Paid</th></tr></thead><tbody>${sp.map(e=>`<tr><td>${fdate(e.date)}</td><td>${esc(e.note)}${e.invoiceId?` <button class="sm ghost" data-inv="${esc(e.invoiceId)}">Invoice</button>`:''}</td><td class="n">${rf(e.amount)}</td></tr>`).join('')}</tbody></table>`:'';
+ return l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${l.map(e=>`<tr><td>${fdate(e.date)}</td><td>${esc(e.cat)}</td><td>${esc(e.note)}${e.invoiceId?` <button class="sm ghost" data-inv="${esc(e.invoiceId)}">Invoice</button>`:''}</td><td class="n">${rf(e.amount)}</td><td><div class="acts"><button class="sm ghost" data-mv="${esc(e.id)}">Move to stock</button><button class="sm del" data-del="expenses:${esc(e.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>${spl}`:'<p class="empty">No expenses yet.</p>'+spl};
 
 V.stock=()=>`<div class="two"><form class="card" data-f="stock"><h2>Add fabric or item</h2><div class="row"><label>Name<input name="name" required placeholder="e.g. White shirting (Lucytex)"></label><label>Unit<select name="unit"><option>m</option><option>yard</option><option>pcs</option><option>roll</option><option>box</option><option>sheet</option><option>kg</option><option>set</option><option>cone</option></select></label></div>
  <div class="row"><label>Quantity now<input name="qty" type="number" step="0.01" value="0"></label><label>Cost per unit (Rf)<input name="cost" type="number" step="0.01" value="0"></label><label>Alert when at or below<input name="alert" type="number" step="0.01" value="5"></label>${bizField()}</div><button>Add to stock</button></form>
- <div class="card"><h2>Stock</h2><div id="live"></div></div></div>`;
+ <div class="card"><div class="acts" style="justify-content:space-between"><h2 style="margin:0">Stock</h2><a class="btn" href="#scan">Scan invoice</a></div><div id="live"></div></div></div>`;
 V.stock.live=()=>S.stock.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Value</th><th>Adjust</th></tr></thead><tbody>${S.stock.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<tr><td><b>${esc(s.name)}</b><div class="mute">${rf(s.cost)} per ${esc(s.unit)}</div></td><td class="n ${num(s.qty)<=num(s.alert)?'late':''}">${num(s.qty)} ${esc(s.unit)}</td><td class="n">${rf(num(s.qty)*num(s.cost))}</td>
  <td><div class="acts"><input type="number" step="0.01" data-adjq="${esc(s.id)}" placeholder="± qty" style="width:90px;min-height:36px;margin:0"><button class="sm" data-adj="${esc(s.id)}">Apply</button><button class="sm" data-restock="${esc(s.id)}">Buy more</button><button class="sm ghost" data-sedit="${esc(s.id)}">Edit</button><button class="sm del" data-del="stock:${esc(s.id)}">Remove</button></div></td></tr>`).join('')}</tbody></table></div><p class="mute"><b>Buy more</b> adds stock and records what you paid. <b>± qty</b> is for using stock (negative) or a count correction.</p>`:'<p class="empty">No stock items yet.</p>';
 
@@ -389,11 +401,18 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fs'){sessionStorageSet('js',t.value);live()}
  if(t.id==='jsv'||t.id==='jcid'){if(t.id==='jcid')draft.cid=t.value;measBox()}
  if(t.dataset.status)safe(()=>upd('jobs',t.dataset.status,{status:t.value}))
+ if(t.id==='scfile'&&t.files&&t.files[0]){dirty=true;runScan(t.files[0]);t.value=''}
+ if(t.id==='scbiz'){if(scan)scan.biz=+t.value;else scan=null;bizScan=+t.value}
+ if(t.dataset.sl&&scan&&scan.result){const l=scan.result.lines[+t.dataset.sl],k=t.dataset.k;l[k]=['qty','amount'].includes(k)?num(t.value):t.value;if(k==='use'||k==='sid')drawScan();else drawScan()}
+ if(t.dataset.sh&&scan&&scan.result){scan.result[t.dataset.sh]=t.dataset.sh==='total'?num(t.value):t.value;if(t.dataset.sh==='total')drawScan()}
  if(t.dataset.sacct)safe(()=>upd('services',t.dataset.sacct,{acct:+t.value}))});
 document.addEventListener('click',e=>{const b=e.target.closest('button,[data-close]');if(!b)return;const d=b.dataset;
  if('close' in d&&(b.tagName==='BUTTON'||e.target===b)){modal('');return}
  if(d.biz!==undefined){setBiz(+d.biz);return}
  if('savecats' in d&&BIZ>=0){const list=[...new Set($('#excats').value.split('\n').map(s=>s.trim()).filter(Boolean))];if(!list.length)return;safe(async()=>{await setShop({expCats:{...(S.shop.expCats||{}),[String(BIZ)]:list}});dirty=false;render(true);note(acctName(BIZ)+' categories saved.')});return}
+ if(b.id==='scsave'&&scan&&scan.result){b.disabled=true;b.textContent='Saving…';safe(saveScan).finally(()=>{b.disabled=false});return}
+ if(b.id==='scclear'){scan=null;drawScan();return}
+ if(d.inv){showInvoice(d.inv);return}
  if(b.id==='bmlgo')bmlMatch();
  if(d.tmatch){const t=S.transfers.find(x=>x.id===d.tmatch);if(t){$('#bmltx').value=t.raw||'';$('#bmla').value=t.amount||'';$('#bmlr').value=t.ref||'';$('#bmls').value=t.sender||'';dirty=true;bmlMatch();bmlP.tid=t.id;$('#bmltx').scrollIntoView({behavior:'smooth',block:'center'})}}
  if(d.tignore)safe(()=>upd('transfers',d.tignore,{status:'ignored'}));
@@ -416,6 +435,81 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-clo
 function sessionStorageGet(k){try{return sessionStorage.getItem('ft-'+k)}catch(e){return null}}
 function sessionStorageSet(k,v){try{sessionStorage.setItem('ft-'+k,v)}catch(e){}}
 
+/* ---------- scan invoice ---------- */
+const FBV='13.4.0',AI_MODEL='gemini-3.8-flash';
+let scan=null,bizScan=null;/* {file,mime,data,preview,result,biz,err,busy} */
+async function aiModel(){
+ if(window.DEMO_SCAN)return null;
+ if(aiModel.m)return aiModel.m;
+ const base='https://www.gstatic.com/firebasejs/'+FBV+'/';
+ const [{initializeApp},{getAI,getGenerativeModel,GoogleAIBackend,Schema},ac]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-ai.js'),import(base+'firebase-app-check.js')]);
+ const app=initializeApp(window.FIREBASE_CONFIG,'scan');
+ if(window.RECAPTCHA_SITE_KEY)ac.initializeAppCheck(app,{provider:new ac.ReCaptchaV3Provider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});
+ const S_=Schema;
+ const line=S_.object({properties:{description:S_.string(),qty:S_.number(),unit:S_.string(),unitPrice:S_.number(),amount:S_.number(),kind:S_.enumString({enum:['stock','expense']}),stockItem:S_.string(),category:S_.string()},optionalProperties:['unitPrice','stockItem','category','unit']});
+ const schema=S_.object({properties:{supplier:S_.string(),invoiceNo:S_.string(),date:S_.string(),total:S_.number(),paidBy:S_.enumString({enum:['Cash','Transfer','Card','Unknown']}),lines:S_.array({items:line})},optionalProperties:['invoiceNo','date','paidBy']});
+ aiModel.m=getGenerativeModel(getAI(app,{backend:new GoogleAIBackend()}),{model:AI_MODEL,generationConfig:{responseMimeType:'application/json',responseSchema:schema,temperature:0}});
+ return aiModel.m}
+function scanPrompt(b){const items=R.stock.filter(s=>(s.biz||0)===b).map(s=>s.name+' ('+s.unit+')');
+ return `You read purchase invoices, receipts and bills for ${acctName(b)}, a ${b===1?'cushion and upholstery':'tailoring'} shop in the Maldives. Prices are in Maldivian Rufiyaa (MVR, Rf).
+Return every purchased line. Rules:
+- kind "stock" = materials kept and used to make products (fabric, thread, buttons, zips, sponge, foam, staples, rexine, film, elastic, interlining, hooks, tools). kind "expense" = everything else (rent, electricity, water, internet, food, transport, cargo, repairs, services, salary).
+- For stock lines, set stockItem to the EXACT name of a matching item from this list when it is the same thing, otherwise a short clear new name: ${items.length?items.join('; '):'(no stock items yet)'}.
+- unit is one of: ${UNITS.join(', ')}. Convert words like metres to m, yards to yard, pieces to pcs.
+- For expense lines, set category to one of: ${exCats(b).join(', ')}.
+- amount is the line total in MVR. If the invoice adds GST/tax or a discount, spread it over the lines in proportion so the line amounts add up exactly to total.
+- date as YYYY-MM-DD. paidBy from the invoice (cash, transfer/BML, card) or Unknown.
+- Do not invent lines. If a value is unreadable, make your best reading.`}
+async function fileToPart(file){
+ if(file.type==='application/pdf'){if(file.size>7e6)throw new Error('That PDF is over 7 MB. Take a photo of the invoice instead.');const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(file)});return{mime:'application/pdf',data,preview:''}}
+ const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open that picture.'));i.src=URL.createObjectURL(file)});
+ const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ let q=.82,url=c.toDataURL('image/jpeg',q);while(url.length>700000&&q>.4){q-=.12;url=c.toDataURL('image/jpeg',q)}
+ return{mime:'image/jpeg',data:url.split(',')[1],preview:url}}
+async function runScan(file){scan={busy:true,biz:scan?scan.biz:(bizScan!=null?bizScan:bizNew()),name:file.name};drawScan();
+ try{const part=await fileToPart(file);Object.assign(scan,part);drawScan();
+  let res;if(window.DEMO_SCAN){await new Promise(r=>setTimeout(r,1200));res=window.DEMO_SCAN(scan.biz)}
+  else{const m=await aiModel();const out=await m.generateContent([{text:scanPrompt(scan.biz)},{inlineData:{mimeType:part.mime,data:part.data}}]);res=JSON.parse(out.response.text())}
+  res.lines=(res.lines||[]).map(l=>({...l,qty:num(l.qty)||1,amount:num(l.amount),use:l.kind==='stock'?'stock':'expense',sid:(R.stock.find(s=>(s.biz||0)===scan.biz&&s.name.toLowerCase()===(l.stockItem||'').toLowerCase())||{}).id||'',name:l.stockItem||l.description,unit:UNITS.includes(l.unit)?l.unit:'pcs',category:exCats(scan.biz).includes(l.category)?l.category:'Other'}));
+  scan.result=res;scan.busy=false;
+  const dup=res.invoiceNo&&(await db.collection('invoices').where('invoiceNo','==',res.invoiceNo).limit(5).get()).docs.some(d=>(d.data().supplier||'').toLowerCase()===(res.supplier||'').toLowerCase());
+  if(dup)scan.warn='An invoice '+res.invoiceNo+' from '+res.supplier+' is already saved. Check before saving it again.';
+ }catch(e){scan.busy=false;scan.err=(e&&e.message||String(e));if(/app.?check|recaptcha|403|permission/i.test(scan.err))scan.err='The invoice reader is not switched on yet, or this page is not allowed to use it ('+scan.err+').'}
+ drawScan()}
+V.scan=()=>`<div class="card"><h2>Scan an invoice</h2><p class="mute">Take a photo of a supplier invoice, receipt or bill, or pick a PDF. The portal reads it and puts stock items into Fabric &amp; stock and everything else into Expenses. You check it, then tap Save all.</p>
+ <div class="row">${ACCTS().length>1?`<label>Business<select id="scbiz">${opts(ACCTS().map((a,i)=>[String(i),a.name]),String(scan?scan.biz:(bizScan!=null?bizScan:bizNew())))}</select></label>`:''}<label>Invoice photo or PDF<input id="scfile" type="file" accept="image/*,application/pdf"></label></div>
+ <div id="scan"></div></div>`;
+function drawScan(){const box=$('#scan');if(!box)return;if(!scan){box.innerHTML='';return}
+ if(scan.busy){box.innerHTML=`<p><b>Reading the invoice…</b> this takes a few seconds.</p>${scan.preview?`<img src="${scan.preview}" alt="Invoice" style="max-width:100%;max-height:320px;border-radius:10px">`:''}`;return}
+ if(scan.err){box.innerHTML=`<p class="late">${esc(scan.err)}</p><p class="mute">Try a clearer photo, or enter it by hand in Expenses or Fabric &amp; stock.</p>`;return}
+ const r=scan.result,b=scan.biz,items=R.stock.filter(s=>(s.biz||0)===b),sum=r.lines.filter(l=>l.use!=='skip').reduce((a,l)=>a+num(l.amount),0),diff=num(num(r.total)-sum);
+ box.innerHTML=`${scan.warn?`<p class="note">${esc(scan.warn)}</p>`:''}<div class="two"><div>
+ <div class="row"><label>Supplier<input data-sh="supplier" value="${esc(r.supplier)}"></label><label>Invoice no.<input data-sh="invoiceNo" value="${esc(r.invoiceNo)}"></label></div>
+ <div class="row"><label>Date<input type="date" data-sh="date" value="${esc(/^\d{4}-\d\d-\d\d$/.test(r.date||'')?r.date:today())}"></label><label>Paid by<select data-sh="paidBy">${opts(METH.map(m=>[m,m]),r.paidBy==='Unknown'?'Cash':r.paidBy)}</select></label><label>Invoice total (Rf)<input type="number" step="0.01" data-sh="total" value="${num(r.total)}"></label></div></div>
+ ${scan.preview?`<img src="${scan.preview}" alt="Invoice" style="max-width:100%;max-height:300px;border-radius:10px;justify-self:center">`:'<p class="mute">PDF invoice</p>'}</div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Line on invoice</th><th>Goes to</th><th>Item / category</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody>${r.lines.map((l,i)=>`<tr>
+ <td>${esc(l.description)}</td>
+ <td><select data-sl="${i}" data-k="use" style="min-height:36px">${opts([['stock','Stock'],['expense','Expense'],['skip','Skip']],l.use)}</select></td>
+ <td>${l.use==='stock'?`<select data-sl="${i}" data-k="sid" style="min-height:36px">${opts([['','+ New item'],...items.map(s=>[s.id,s.name+' ('+s.unit+')'])],l.sid)}</select>${l.sid?'':`<input data-sl="${i}" data-k="name" value="${esc(l.name)}" style="min-height:36px;margin-top:4px"><select data-sl="${i}" data-k="unit" style="min-height:36px;margin-top:4px">${opts(UNITS.map(u=>[u,u]),l.unit)}</select>`}`:l.use==='expense'?`<select data-sl="${i}" data-k="category" style="min-height:36px">${opts(exCats(b).map(c=>[c,c]),l.category)}</select>`:'<span class="mute">Not recorded</span>'}</td>
+ <td class="n">${l.use==='stock'?`<input type="number" step="0.01" data-sl="${i}" data-k="qty" value="${num(l.qty)}" style="width:80px;min-height:36px">`:''}</td>
+ <td class="n"><input type="number" step="0.01" data-sl="${i}" data-k="amount" value="${num(l.amount)}" style="width:110px;min-height:36px"></td></tr>`).join('')}</tbody></table></div>
+ <p class="${Math.abs(diff)>0.05?'late':'mute'}">Lines add up to ${rf(sum)}${Math.abs(diff)>0.05?' · '+rf(Math.abs(diff))+(diff>0?' less':' more')+' than the invoice total. Check the amounts.':' · matches the invoice total.'}</p>
+ <div class="acts"><button type="button" id="scsave">Save all to ${esc(acctName(b))}</button><button type="button" class="ghost" id="scclear">Cancel</button></div>`}
+async function saveScan(){const r=scan.result,b=scan.biz,meth=r.paidBy==='Unknown'?'Cash':r.paidBy,date=/^\d{4}-\d\d-\d\d$/.test(r.date||'')?r.date:today();
+ const tag=[r.supplier,r.invoiceNo?'#'+r.invoiceNo:''].filter(Boolean).join(' ');
+ const inv={biz:b,supplier:r.supplier||'',invoiceNo:r.invoiceNo||'',date,total:num(r.total),mime:scan.mime,ts:Date.now()};if(scan.data&&scan.data.length<900000)inv.data=scan.data;
+ const invId=await add('invoices',inv);let ns=0,ne=0;
+ for(const l of r.lines){if(l.use==='skip'||num(l.amount)<=0&&l.use==='expense')continue;const amt=num(l.amount);
+  if(l.use==='stock'){const q=num(l.qty)||1;let sid=l.sid,label;
+   if(sid){const s=R.stock.find(x=>x.id===sid);await upd('stock',sid,{qty:num(num(s.qty)+q),cost:avgCost(s.qty,s.cost,q,amt)});label=s.name+' +'+q+' '+s.unit}
+   else{const name=(l.name||l.description||'Item').trim();sid=await add('stock',{biz:b,name,unit:l.unit,qty:q,cost:num(amt/q),alert:5});R.stock.push({id:sid,biz:b,name,unit:l.unit,qty:q,cost:num(amt/q)});label=name+' +'+q+' '+l.unit}
+   await add('expenses',{biz:b,cat:'Stock purchase',amount:amt,meth,date,note:label+(tag?' · '+tag:''),stock:true,stockId:sid,invoiceId:invId,ts:Date.now()});ns++}
+  else{await add('expenses',{biz:b,cat:l.category,amount:amt,meth,date,note:l.description+(tag?' · '+tag:''),invoiceId:invId,ts:Date.now()});ne++}}
+ scan=null;dirty=false;note(`Invoice saved to ${acctName(b)}: ${ns} stock line${ns===1?'':'s'}, ${ne} expense${ne===1?'':'s'}.`);location.hash=ns&&!ne?'#stock':'#expenses'}
+async function showInvoice(id){const s=await db.collection('invoices').doc(id).get();const v=s.exists?s.data():null;if(!v){note('Invoice not found.');return}
+ const src=v.data?'data:'+v.mime+';base64,'+v.data:'';
+ modal(`<h2>${esc(v.supplier||'Invoice')} ${v.invoiceNo?'#'+esc(v.invoiceNo):''}</h2><p class="mute">${fdate(v.date)} · ${rf(v.total)}</p>${src?(v.mime==='application/pdf'?`<p><a href="${src}" download="invoice.pdf">Open the PDF</a></p>`:`<img src="${src}" alt="Invoice" style="max-width:100%;border-radius:8px">`):'<p class="mute">The file was too large to keep.</p>'}<div class="acts" style="margin-top:12px"><button class="ghost" data-close>Close</button></div>`)}
+
 /* ---------- render ---------- */
 function route(){const r=location.hash.slice(1);return V[r]?r:'dashboard'}
 function live(){const v=V[route()];if(v.live&&$('#live'))$('#live').innerHTML=v.live()}
@@ -424,7 +518,7 @@ function render(full){const r=route(),v=V[r];
  const A=ACCTS();if(BIZ>=A.length)BIZ=-1;$('#shopName').textContent=BIZ>=0?A[BIZ].name:'Fanaaru Investment';
  const th=THEME[BIZ>=0?BIZ%THEME.length:0],rs=document.documentElement.style;rs.setProperty('--plumbg',BIZ>=0?th[0]:'#2b2230');rs.setProperty('--plum','light-dark('+th[0]+','+th[2]+')');
  $('#biz').innerHTML=A.length>1?[...A.map((a,i)=>[i,a.name]),[-1,'Both']].map(([i,n])=>`<button type="button" role="tab" aria-selected="${i===BIZ}" class="${i===BIZ?'on':''}" data-biz="${i}">${esc(n)}</button>`).join(''):'';
- if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}}
+ if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();}
  live()}
 $('#tape').innerHTML=Array.from({length:60},(_,i)=>`<span style="left:${i*50+3}px">${i}</span>`).join('');
 addEventListener('hashchange',()=>{dirty=false;modal('');render(true);scrollTo(0,0)});

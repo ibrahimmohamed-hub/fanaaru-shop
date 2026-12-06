@@ -8,3 +8,6 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "1086663421044",
   appId: "1:1086663421044:web:f74c1b680c8071b0a0f521"
 };
+
+// reCAPTCHA v3 site key for App Check (lets the portal use the invoice reader).
+window.RECAPTCHA_SITE_KEY = "";

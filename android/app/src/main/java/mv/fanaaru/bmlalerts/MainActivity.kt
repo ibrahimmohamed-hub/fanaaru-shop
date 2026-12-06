@@ -10,7 +10,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.provider.MediaStore
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import androidx.core.content.FileProvider
+import java.io.File
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -24,6 +29,9 @@ class MainActivity : Activity() {
     }
 
     private lateinit var web: WebView
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var cameraUri: Uri? = null
+    private var cameraFile: File? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,9 +54,45 @@ class MainActivity : Activity() {
                 return true
             }
         }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = cb
+                val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf"))
+                val extras = mutableListOf<Intent>()
+                try {
+                    File(cacheDir, "camera").listFiles()?.forEach { it.delete() }
+                    val f = File.createTempFile("invoice_", ".jpg", File(cacheDir, "camera").apply { mkdirs() })
+                    cameraFile = f
+                    cameraUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                    extras += Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) { cameraUri = null }
+                val chooser = Intent.createChooser(pick, "Invoice photo or PDF").putExtra(Intent.EXTRA_INITIAL_INTENTS, extras.toTypedArray())
+                return try { @Suppress("DEPRECATION") startActivityForResult(chooser, 7); true }
+                catch (_: Exception) { fileCallback = null; false }
+            }
+        }
         setContentView(web)
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl(PORTAL + (intent.getStringExtra("hash") ?: ""))
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7) return
+        val cb = fileCallback ?: return
+        fileCallback = null
+        val picked = data?.data
+        val result: Array<Uri>? = when {
+            resultCode != RESULT_OK -> null
+            picked != null -> arrayOf(picked)
+            cameraUri != null && (cameraFile?.length() ?: 0L) > 0L -> arrayOf(cameraUri!!)
+            else -> null
+        }
+        cb.onReceiveValue(result)
     }
 
     override fun onNewIntent(intent: Intent) {
