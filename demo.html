@@ -436,7 +436,7 @@ function sessionStorageGet(k){try{return sessionStorage.getItem('ft-'+k)}catch(e
 function sessionStorageSet(k,v){try{sessionStorage.setItem('ft-'+k,v)}catch(e){}}
 
 /* ---------- scan invoice ---------- */
-const FBV='13.4.0',AI_MODEL='gemini-3.8-flash';
+const FBV='13.4.0',AI_MODEL='gemini-3.5-flash-lite';
 let scan=null,bizScan=null;/* {file,mime,data,preview,result,biz,err,busy} */
 async function aiModel(){
  if(window.DEMO_SCAN)return null;
