@@ -10,4 +10,4 @@ window.FIREBASE_CONFIG = {
 };
 
 // reCAPTCHA Enterprise (Fraud Defense) site key for App Check (lets the portal use the invoice reader).
-window.RECAPTCHA_SITE_KEY = "";
+window.RECAPTCHA_SITE_KEY = "6LdBOkAuAAAAAK0UyOlmlYvf83RIzjduSYMbgyOD";
