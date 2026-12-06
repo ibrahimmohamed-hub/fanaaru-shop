@@ -92,7 +92,10 @@ const THEME=[['#5b1a46','#2a1426','#d58bbd'],['#1e4f5c','#11303a','#8fd0dd'],['#
 const bizOfJob=id=>{const j=R.jobs.find(x=>x.id===id);return j?(j.acct||0):-1};
 const bizOfName=n=>n?ACCTS().findIndex(a=>a.name===n):-1;
 function bizOf(c,x){if(c==='jobs'||c==='services')return x.acct||0;if(c==='payments'){const b=x.jobId?bizOfJob(x.jobId):-1;return b>=0?b:bizOfName(x.acctName)}if(c==='transfers'){const b=bizOfName(x.acctName);return b>=0?b:(x.jobId?bizOfJob(x.jobId):-1)}return x.biz||0}
-function refilter(){for(const c in R)S[c]=c==='customers'||BIZ<0?R[c]:R[c].filter(x=>{const b=bizOf(c,x);return b<0||b===BIZ})}
+/* A customer belongs to every department they have a job or sale in (or were added under). */
+function custBiz(){const m={};const put=(id,b)=>{if(id&&b>=0)(m[id]=m[id]||new Set()).add(b)};
+ (R.customers||[]).forEach(c=>{if(c.biz!=null)put(c.id,+c.biz)});(R.jobs||[]).forEach(j=>put(j.cid,j.acct||0));(R.sales||[]).forEach(s=>put(s.cid,s.biz||0));return m}
+function refilter(){const cb=BIZ<0?null:custBiz();for(const c in R)S[c]=BIZ<0?R[c]:c==='customers'?R[c].filter(x=>!cb[x.id]||cb[x.id].has(BIZ)):R[c].filter(x=>{const b=bizOf(c,x);return b<0||b===BIZ})}
 function setBiz(i){BIZ=i;try{localStorage.setItem('ft-biz',String(i))}catch(e){}refilter();dirty=false;render(true)}
 const bizNew=()=>BIZ<0?0:BIZ;
 const bizField=()=>BIZ<0&&ACCTS().length>1?`<label>Business<select name="biz">${opts(ACCTS().map((a,i)=>[String(i),a.name]))}</select></label>`:'';
@@ -114,7 +117,7 @@ const opts=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}"${v==sel?' sele
 const note=t=>{$('#note').textContent=t};
 const bal=j=>num((j.total||0)-(j.paid||0));
 const open=j=>j.status!=='delivered'&&j.status!=='cancelled';
-const cust=id=>S.customers.find(c=>c.id===id)||{};
+const cust=id=>R.customers.find(c=>c.id===id)||{};
 const gstOn=()=>!!S.shop.gst;
 const ACCTS=()=>(S.shop.accounts&&S.shop.accounts.length)?S.shop.accounts:[{name:S.shop.bmlName||'Fanaaru Tailors',no:S.shop.bmlAcc||'',link:S.shop.bmlLink||''},{name:'Fanaaru Cushion',no:'',link:''}];
 const acctOf=sid=>{const s=S.services.find(x=>x.id===sid);return s&&s.acct!=null?+s.acct:0};
@@ -155,7 +158,7 @@ function jobTable(list,full){if(!list.length)return'';const t=today();
  <td class="n">${rf(j.total)}</td><td class="n ${bal(j)>0?'late':''}">${rf(bal(j))}</td>
  <td><div class="acts">${bal(j)>0&&j.status!=='cancelled'?`<button class="sm" data-pay="${esc(j.id)}">Pay</button>`:''}<button class="sm ghost" data-slip="${esc(j.id)}">Slip</button></div></td></tr>`).join('')}</tbody></table></div>`}
 
-V['new-job']=()=>{const c=S.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+V['new-job']=()=>{const c=R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  if(!S.services.length)return `<div class="card"><h2>Add your garments first</h2><p>Each garment keeps its own measurement list and price.</p><a class="btn" href="#services">Set up garments</a></div>`;
  return `<form class="card" data-f="job"><h2>New tailor job</h2>
  <div class="row"><label>Customer<select name="cid" id="jcid"><option value="">+ New customer</option>${opts(c.map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]),draft.cid)}</select></label>
@@ -337,7 +340,7 @@ H.mvstock=async(f,el)=>{const e=S.expenses.find(x=>x.id===el.dataset.id),q=num(f
  await upd('expenses',e.id,{stock:true,stockId:sid,note:label});modal('');note('Moved to stock: '+label+'.')};
 H.job=async(f,el,showAfter)=>{if(!draft.items.length){note('Add at least one garment to the job.');return}
  let cid=f.cid;const t=jobTotals(el.elements);
- if(!cid){if(!f.name.trim()){note('Enter the customer name.');return}cid=await add('customers',{name:f.name.trim(),phone:f.phone.trim(),meas:{},ts:Date.now()})}
+ if(!cid){if(!f.name.trim()){note('Enter the customer name.');return}cid=await add('customers',{name:f.name.trim(),phone:f.phone.trim(),biz:+f.acct||0,meas:{},ts:Date.now()})}
  const c=cust(cid),name=c.name||f.name.trim(),phone=c.phone||f.phone.trim();
  const meas={...(c.meas||{})};draft.items.forEach(i=>{if(i.sid!=='custom')meas[i.sid]=i.meas});await upd('customers',cid,{meas});
  const n=(num(S.shop.next)||S.jobs.length+1);await setShop({next:n+1});
@@ -348,7 +351,7 @@ H.job=async(f,el,showAfter)=>{if(!draft.items.length){note('Add at least one gar
  if(f.fab&&num(f.fabq)){const s=S.stock.find(x=>x.id===f.fab);if(s)await upd('stock',s.id,{qty:num(s.qty-num(f.fabq))})}
  draft={items:[]};dirty=false;note('Job '+job.no+' saved.');location.hash='#jobs';if(showAfter)setTimeout(()=>showSlip(jid),400)};
 H.pay=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job),a=num(f.amount);if(!j||a<=0)return;await upd('jobs',j.id,{paid:inc(a)});await add('payments',{jobId:j.id,cid:j.cid,amount:a,meth:f.meth,ref:(f.ref||'').trim(),date:today(),ts:Date.now()});modal('');note('Payment of '+rf(a)+' recorded for '+j.no+'.')};
-H.cust=async(f,el)=>{await add('customers',{name:f.name.trim(),phone:f.phone.trim(),addr:f.addr,meas:{},ts:Date.now()});el.reset()};
+H.cust=async(f,el)=>{await add('customers',{name:f.name.trim(),phone:f.phone.trim(),addr:f.addr,biz:bizNew(),meas:{},ts:Date.now()});el.reset()};
 H.sale=async(f,el)=>{await add('sales',{biz:f.biz!=null?+f.biz:bizNew(),desc:f.desc,amount:num(f.amount),meth:f.meth,date:f.date||today(),ts:Date.now(),sid:f.sid,qty:num(f.qty)});if(f.sid&&num(f.qty)){const s=S.stock.find(x=>x.id===f.sid);if(s)await upd('stock',s.id,{qty:num(s.qty-num(f.qty))})}el.reset();el.date.value=today()};
 H.exp=async(f,el)=>{await add('expenses',{biz:f.biz!=null?+f.biz:bizNew(),cat:f.cat,amount:num(f.amount),meth:f.meth,date:f.date||today(),note:f.note,ts:Date.now()});el.reset();el.date.value=today()};
 H.stock=async(f,el)=>{await add('stock',{biz:f.biz!=null?+f.biz:bizNew(),sell:num(f.sell),name:f.name.trim(),unit:f.unit,qty:num(f.qty),cost:num(f.cost),alert:num(f.alert)});el.reset()};
@@ -532,7 +535,7 @@ function drawTill(){const g=$('#tgrid'),c=$('#tcart');if(!g||!c)return;const q=(
  g.innerHTML=items.length?items.map(s=>`<button type="button" class="ghost" data-tadd="${esc(s.id)}" style="text-align:left;min-height:64px;padding:10px"><b style="display:block">${esc(s.name)}</b><span class="mute">${num(s.sell)?rf(s.sell):'<span class="late">no price</span>'} · ${num(s.qty)} ${esc(s.unit)}</span></button>`).join(''):'<p class="empty">No stock items match. Add one below, or in Fabric &amp; stock.</p>';
  const t=cartTotals(),paid=num(Object.values(cart.pays).reduce((a,v)=>a+num(v),0)),cashIn=num(cart.pays.Cash),other=num(paid-cashIn),change=num(Math.max(0,paid-t.total)),short=num(Math.max(0,t.total-paid));
  c.innerHTML=cart.lines.length?`<table><tbody>${cart.lines.map((l,i)=>`<tr><td><b>${esc(l.name)}</b><div class="acts" style="margin-top:4px"><button type="button" class="sm ghost" data-tq="${i}:-1" aria-label="One less">−</button><input type="number" step="0.01" min="0" data-tl="${i}:qty" value="${num(l.qty)}" style="width:70px;min-height:36px;margin:0"><button type="button" class="sm ghost" data-tq="${i}:1" aria-label="One more">+</button><span class="mute">× </span><input type="number" step="0.01" min="0" data-tl="${i}:price" value="${num(l.price)}" style="width:90px;min-height:36px;margin:0"></div></td><td class="n">${rf(num(l.qty)*num(l.price))}<div><button type="button" class="sm del" data-trm="${i}">Remove</button></div></td></tr>`).join('')}</tbody></table>
- <div class="row" style="margin-top:10px"><label>Discount (Rf)<input type="number" step="0.01" min="0" data-tf="disc" value="${num(cart.disc)||''}"></label><label>Customer (optional)<select data-tf="cid"><option value="">Walk-in</option>${opts(S.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]),cart.cid)}</select></label></div>
+ <div class="row" style="margin-top:10px"><label>Discount (Rf)<input type="number" step="0.01" min="0" data-tf="disc" value="${num(cart.disc)||''}"></label><label>Customer (optional)<select data-tf="cid"><option value="">Walk-in</option>${opts(R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]),cart.cid)}</select></label></div>
  <p style="font-size:15px">Subtotal ${rf(t.sub)}${t.disc?' · Discount −'+rf(t.disc):''}${t.gst?' · GST 8% '+rf(t.gst):''}</p>
  <p style="font:700 clamp(26px,5vw,34px) Sora,sans-serif;margin:4px 0 12px">Total ${rf(t.total)}</p>
  <div class="row">${METH.map(m=>`<label>${m}<input type="number" step="0.01" min="0" data-tp="${m}" value="${esc(cart.pays[m])}" placeholder="0"></label>`).join('')}</div>
