@@ -90,7 +90,7 @@ const store={
  payments:{p1:{jobId:'j1',cid:'c1',amount:150,meth:'Cash',date:D(-12),ts:T-12*864e5},p2:{jobId:'j1',cid:'c1',acctName:'Fanaaru Tailors',amount:150,meth:'Transfer',ref:'BLAZ10001',date:D(-6),ts:T-6*864e5},p3:{jobId:'j2',cid:'c2',amount:150,meth:'Cash',date:D(-9),ts:T-9*864e5},p5:{jobId:'j6',cid:'c2',acctName:'Fanaaru Cushion',amount:200,meth:'Transfer',ref:'BLAZ10004',auto:true,date:D(-1),ts:T-864e5},p4:{jobId:'j3',cid:'c3',acctName:'Fanaaru Tailors',amount:100,meth:'Transfer',ref:'BLAZ10002',sender:'HUSSAIN RASHEED',auto:true,date:D(0),ts:T-2*36e5}},
  sales:{s1:{desc:'Ready-made school tie x2',amount:60,meth:'Cash',date:D(0),ts:T-3*36e5},s3:{biz:1,desc:'Ready-made cushion 16in x2',amount:240,meth:'Transfer',date:D(-2),ts:T-2*864e5},s2:{desc:'Buttons and thread',amount:25,meth:'Cash',date:D(-3),ts:T-3*864e5}},
  expenses:{e1:{cat:'Rent',amount:4000,meth:'Transfer',date:D(-10),note:'Shop rent',ts:T-10*864e5},e2:{cat:'Fabric purchase',amount:1850,meth:'Transfer',date:D(-8),note:'Shirting from Malé',ts:T-8*864e5},e4:{biz:1,cat:'Fabric purchase',amount:1200,meth:'Transfer',date:D(-7),note:'Foam and sofa fabric',ts:T-7*864e5},e3:{cat:'Electricity & water',amount:620,meth:'Cash',date:D(-4),note:'',ts:T-4*864e5}},
- stock:{k1:{name:'White shirting (Lucytex)',unit:'m',qty:42,cost:38,alert:10},k2:{name:'Navy trouser fabric',unit:'m',qty:6,cost:55,alert:8},k3:{name:'Shirt buttons',unit:'pcs',qty:300,cost:0.5,alert:50},k4:{name:'Lining cloth',unit:'m',qty:3,cost:25,alert:5},k5:{biz:1,name:'Cushion foam 18x18in',unit:'pcs',qty:12,cost:45,alert:6},k6:{biz:1,name:'Upholstery zips',unit:'pcs',qty:4,cost:6,alert:10},k7:{biz:1,name:'Sofa fabric (grey)',unit:'m',qty:15,cost:70,alert:5}},
+ stock:{k1:{name:'White shirting (Lucytex)',unit:'m',qty:42,cost:38,sell:60,alert:10},k2:{name:'Navy trouser fabric',unit:'m',qty:6,cost:55,alert:8},k3:{name:'Shirt buttons',unit:'pcs',qty:300,cost:0.5,sell:2,alert:50},k8:{name:'School tie',unit:'pcs',qty:25,cost:18,sell:30,code:'1001',alert:5},k9:{name:'Ready-made school shirt (M)',unit:'pcs',qty:12,cost:95,sell:180,code:'1002',alert:3},k4:{name:'Lining cloth',unit:'m',qty:3,cost:25,alert:5},k5:{biz:1,name:'Cushion foam 18x18in',unit:'pcs',qty:12,cost:45,sell:90,alert:6},k10:{biz:1,name:'Ready-made cushion 16in',unit:'pcs',qty:8,cost:60,sell:120,code:'2001',alert:2},k6:{biz:1,name:'Upholstery zips',unit:'pcs',qty:4,cost:6,alert:10},k7:{biz:1,name:'Sofa fabric (grey)',unit:'m',qty:15,cost:70,alert:5}},
  transfers:{t1:{raw:'You have received MVR 100.00 from HUSSAIN RASHEED to 7730000011111. Ref: BLAZ10002 Remarks: J-0003',acctName:'Fanaaru Tailors',amount:100,ref:'BLAZ10002',sender:'HUSSAIN RASHEED',status:'matched',jobId:'j3',jobNo:'J-0003',why:'job number in remarks',date:D(0),time:'10:12',ts:T-2*36e5},
   t3:{raw:'You have received MVR 200.00 from MARIYAM SHIFA to 7730000022222. Ref: BLAZ10004 Remarks: J-0006',amount:200,ref:'BLAZ10004',sender:'MARIYAM SHIFA',acctName:'Fanaaru Cushion',status:'matched',jobId:'j6',jobNo:'J-0006',why:'job number in remarks',date:D(-1),time:'16:05',ts:T-864e5},
   t2:{raw:'You have received MVR 200.00 from M SHIFA to 7730000011111. Ref: BLAZ10003',acctName:'Fanaaru Tailors',amount:200,ref:'BLAZ10003',sender:'M SHIFA',status:'unmatched',date:D(0),time:'11:40',ts:T-36e5}}
@@ -142,7 +142,7 @@ window.demoTransfer=()=>{const j=store.jobs.j4,amt=280,ref='BLAZ'+(10010+seq);
 <div id="modal"></div>
 <script>
 {
-const NAV=[['dashboard','Dashboard'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];
+const NAV=[['dashboard','Dashboard'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];
 const COLS=['customers','jobs','sales','expenses','stock','services','payments','transfers'];
 const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{}};
 const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[]};
@@ -292,8 +292,8 @@ V.sales=()=>`<div class="two"><form class="card" data-f="sale"><h2>Counter sale<
  <div class="row"><label>What was sold<input name="desc" required></label><label>From stock (optional)<select name="sid"><option value="">Not from stock</option>${opts(S.stock.map(s=>[s.id,s.name]))}</select></label></div>
  <div class="row"><label>Qty taken from stock<input name="qty" type="number" step="0.01" min="0"></label><label>Amount (Rf)<input name="amount" type="number" step="0.01" min="0" required></label><label>Method<select name="meth">${opts(METH.map(m=>[m,m]))}</select></label><label>Date<input name="date" type="date" value="${today()}"></label>${bizField()}</div><button>Record sale</button></form>
  <div class="card"><h2>Recent sales & payments</h2><div id="live"></div></div></div>`;
-V.sales.live=()=>{const rows=[...S.sales.map(s=>({d:s.date,ts:s.ts,w:s.desc,m:s.meth,a:s.amount,col:'sales',id:s.id})),...S.payments.map(p=>({d:p.date,ts:p.ts,w:'Payment · '+((S.jobs.find(j=>j.id===p.jobId)||{}).no||'job')+' · '+(cust(p.cid).name||''),m:p.meth,a:p.amount,col:'payments',id:p.id}))].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,60);
- return rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Method</th><th class="n">Amount</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${fdate(r.d)}</td><td>${esc(r.w)}</td><td>${esc(r.m)}</td><td class="n">${rf(r.a)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No sales yet.</p>'};
+V.sales.live=()=>{const rows=[...S.sales.map(s=>({d:s.date,ts:s.ts,w:(s.no?s.no+' · ':'')+s.desc,m:s.meth,a:s.amount,col:'sales',id:s.id,rc:!!s.no})),...S.payments.map(p=>({d:p.date,ts:p.ts,w:'Payment · '+((S.jobs.find(j=>j.id===p.jobId)||{}).no||'job')+' · '+(cust(p.cid).name||''),m:p.meth,a:p.amount,col:'payments',id:p.id}))].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,60);
+ return rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Method</th><th class="n">Amount</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${fdate(r.d)}</td><td>${esc(r.w)}${r.rc?` <button class="sm ghost" data-rcpt="${esc(r.id)}">Receipt</button>`:''}</td><td>${esc(r.m)}</td><td class="n">${rf(r.a)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No sales yet.</p>'};
 
 V.expenses=()=>`<div class="two"><form class="card" data-f="exp"><h2>Record expense</h2><div class="row"><label>Category<select name="cat">${opts(EXCAT_NOW().map(c=>[c,c]))}</select></label><label>Amount (Rf)<input name="amount" type="number" step="0.01" min="0" required></label></div>
  <div class="row"><label>Paid by<select name="meth">${opts(METH.map(m=>[m,m]))}</select></label><label>Date<input name="date" type="date" value="${today()}"></label></div><div class="row"><label>Note<input name="note"></label>${bizField()}</div><button>Save expense</button>
@@ -304,9 +304,9 @@ V.expenses.live=()=>{const all=S.expenses.slice().sort((a,b)=>(b.date||'').local
  return l.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${l.map(e=>`<tr><td>${fdate(e.date)}</td><td>${esc(e.cat)}</td><td>${esc(e.note)}${e.invoiceId?` <button class="sm ghost" data-inv="${esc(e.invoiceId)}">Invoice</button>`:''}</td><td class="n">${rf(e.amount)}</td><td><div class="acts"><button class="sm ghost" data-mv="${esc(e.id)}">Move to stock</button><button class="sm del" data-del="expenses:${esc(e.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>${spl}`:'<p class="empty">No expenses yet.</p>'+spl};
 
 V.stock=()=>`<div class="two"><form class="card" data-f="stock"><h2>Add fabric or item</h2><div class="row"><label>Name<input name="name" required placeholder="e.g. White shirting (Lucytex)"></label><label>Unit<select name="unit"><option>m</option><option>yard</option><option>pcs</option><option>roll</option><option>box</option><option>sheet</option><option>kg</option><option>set</option><option>cone</option></select></label></div>
- <div class="row"><label>Quantity now<input name="qty" type="number" step="0.01" value="0"></label><label>Cost per unit (Rf)<input name="cost" type="number" step="0.01" value="0"></label><label>Alert when at or below<input name="alert" type="number" step="0.01" value="5"></label>${bizField()}</div><button>Add to stock</button></form>
+ <div class="row"><label>Quantity now<input name="qty" type="number" step="0.01" value="0"></label><label>Cost per unit (Rf)<input name="cost" type="number" step="0.01" value="0"></label><label>Selling price (Rf)<input name="sell" type="number" step="0.01" min="0" placeholder="for the Till"></label><label>Alert when at or below<input name="alert" type="number" step="0.01" value="5"></label>${bizField()}</div><button>Add to stock</button></form>
  <div class="card"><div class="acts" style="justify-content:space-between"><h2 style="margin:0">Stock</h2><a class="btn" href="#scan">Scan invoice</a></div><div id="live"></div></div></div>`;
-V.stock.live=()=>S.stock.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Value</th><th>Adjust</th></tr></thead><tbody>${S.stock.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<tr><td><b>${esc(s.name)}</b><div class="mute">${rf(s.cost)} per ${esc(s.unit)}</div></td><td class="n ${num(s.qty)<=num(s.alert)?'late':''}">${num(s.qty)} ${esc(s.unit)}</td><td class="n">${rf(num(s.qty)*num(s.cost))}</td>
+V.stock.live=()=>S.stock.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th class="n">On hand</th><th class="n">Value</th><th>Adjust</th></tr></thead><tbody>${S.stock.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<tr><td><b>${esc(s.name)}</b><div class="mute">${rf(s.cost)} per ${esc(s.unit)}${num(s.sell)?' · sells '+rf(s.sell):''}</div></td><td class="n ${num(s.qty)<=num(s.alert)?'late':''}">${num(s.qty)} ${esc(s.unit)}</td><td class="n">${rf(num(s.qty)*num(s.cost))}</td>
  <td><div class="acts"><input type="number" step="0.01" data-adjq="${esc(s.id)}" placeholder="± qty" style="width:90px;min-height:36px;margin:0"><button class="sm" data-adj="${esc(s.id)}">Apply</button><button class="sm" data-restock="${esc(s.id)}">Buy more</button><button class="sm ghost" data-sedit="${esc(s.id)}">Edit</button><button class="sm del" data-del="stock:${esc(s.id)}">Remove</button></div></td></tr>`).join('')}</tbody></table></div><p class="mute"><b>Buy more</b> adds stock and records what you paid. <b>± qty</b> is for using stock (negative) or a count correction.</p>`:'<p class="empty">No stock items yet.</p>';
 
 const STARTER=[['Shirt stitching',150,5,'Chest,Waist,Shoulder,Sleeve length,Shirt length,Neck,Cuff'],['Trouser stitching',150,5,'Waist,Hip,Length,Inseam,Thigh,Bottom'],['School uniform shirt',120,7,'Chest,Shoulder,Sleeve length,Shirt length,Neck'],['School uniform skirt / pinafore',150,7,'Waist,Hip,Length'],['Libaas / dress',350,10,'Bust,Waist,Hip,Shoulder,Sleeve length,Dress length,Armhole'],['Alteration',50,2,'Work needed'],['Cushion cover',100,5,'Length,Width,Thickness,Zip side,Piping,Fabric']];
@@ -319,7 +319,7 @@ V.reports=()=>{const t=today();return `<div class="card"><div class="row"><label
 V.reports.live=()=>{const a=$('#rf')?.value||'',b=$('#rt')?.value||'9',inR=x=>x.date>=a&&x.date<=b;
  const jobs=S.jobs.filter(j=>inR(j)&&j.status!=='cancelled'),sales=S.sales.filter(inR),pays=S.payments.filter(inR),exps=S.expenses.filter(e=>inR(e)&&!e.stock),spur=S.expenses.filter(e=>inR(e)&&e.stock).reduce((s,e)=>s+e.amount,0);
  const ordered=jobs.reduce((s,j)=>s+j.total,0),sold=sales.reduce((s,x)=>s+x.amount,0),gst=jobs.reduce((s,j)=>s+(j.gst||0),0);
- const byM={};[...pays,...sales].forEach(p=>byM[p.meth]=(byM[p.meth]||0)+p.amount);const col=Object.values(byM).reduce((s,v)=>s+v,0);
+ const byM={};[...pays,...sales.flatMap(s=>s.pays&&s.pays.length?s.pays:[s])].forEach(p=>byM[p.meth]=(byM[p.meth]||0)+p.amount);const col=Object.values(byM).reduce((s,v)=>s+v,0);
  const byA={};pays.filter(p=>p.meth==='Transfer').forEach(p=>{const k=p.acctName||(S.jobs.find(j=>j.id===p.jobId)||{}).acctName||acctName(0);byA[k]=(byA[k]||0)+p.amount});
  const byC={};exps.forEach(e=>byC[e.cat]=(byC[e.cat]||0)+e.amount);const ex=Object.values(byC).reduce((s,v)=>s+v,0);
  const byG={};jobs.forEach(j=>(j.items||[]).forEach(i=>byG[i.service]=(byG[i.service]||0)+i.qty));
@@ -351,7 +351,7 @@ function showCust(id){const c=cust(id),m=c.meas||{};const sv=S.services.filter(s
 const UNITS=['m','yard','pcs','roll','box','sheet','kg','set','cone'];
 function showSEdit(id){const s=S.stock.find(x=>x.id===id);if(!s)return;const u=UNITS.includes(s.unit)?UNITS:[s.unit,...UNITS];
  modal(`<form data-f="sedit" data-id="${esc(id)}"><h2>Edit stock item</h2><div class="row"><label>Name<input name="name" required value="${esc(s.name)}"></label><label>Unit<select name="unit">${opts(u.map(x=>[x,x]),s.unit)}</select></label></div>
- <div class="row"><label>Cost per unit (Rf)<input name="cost" type="number" step="0.01" min="0" value="${num(s.cost)}"></label><label>Alert when at or below<input name="alert" type="number" step="0.01" value="${num(s.alert)}"></label>${ACCTS().length>1?`<label>Business<select name="biz">${opts(ACCTS().map((a,i)=>[String(i),a.name]),String(s.biz||0))}</select></label>`:''}</div>
+ <div class="row"><label>Cost per unit (Rf)<input name="cost" type="number" step="0.01" min="0" value="${num(s.cost)}"></label><label>Alert when at or below<input name="alert" type="number" step="0.01" value="${num(s.alert)}"></label></div><div class="row"><label>Selling price (Rf)<input name="sell" type="number" step="0.01" min="0" value="${num(s.sell)||''}"></label><label>Barcode (optional)<input name="code" value="${esc(s.code||'')}" placeholder="scan or type"></label>${ACCTS().length>1?`<label>Business<select name="biz">${opts(ACCTS().map((a,i)=>[String(i),a.name]),String(s.biz||0))}</select></label>`:''}</div>
  <div class="acts"><button>Save</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`)}
 function showRestock(id){const s=S.stock.find(x=>x.id===id);if(!s)return;
  modal(`<form data-f="restock" data-id="${esc(id)}"><h2>Buy more: ${esc(s.name)}</h2><p class="mute">Now ${num(s.qty)} ${esc(s.unit)} at ${rf(s.cost)} each.</p><div class="row"><label>Quantity bought (${esc(s.unit)})<input name="qty" type="number" step="0.01" min="0" required></label><label>Total paid (Rf)<input name="paid" type="number" step="0.01" min="0" required></label></div>
@@ -365,7 +365,7 @@ const avgCost=(oq,oc,q,paid)=>{oq=Math.max(num(oq),0);const t=oq+q;return t>0?nu
 
 /* ---------- form handlers ---------- */
 const H={};
-H.sedit=async(f,el)=>{const d={name:f.name.trim(),unit:f.unit,cost:num(f.cost),alert:num(f.alert)};if(f.biz!=null)d.biz=+f.biz;await upd('stock',el.dataset.id,d);modal('');note('Stock item updated.')};
+H.sedit=async(f,el)=>{const d={name:f.name.trim(),unit:f.unit,cost:num(f.cost),alert:num(f.alert),sell:num(f.sell),code:(f.code||'').trim()};if(f.biz!=null)d.biz=+f.biz;await upd('stock',el.dataset.id,d);modal('');note('Stock item updated.')};
 H.restock=async(f,el)=>{const s=S.stock.find(x=>x.id===el.dataset.id),q=num(f.qty),paid=num(f.paid);if(!s||q<=0)return;
  await upd('stock',s.id,{qty:num(num(s.qty)+q),cost:paid>0?avgCost(s.qty,s.cost,q,paid):num(s.cost)});
  if(paid>0)await add('expenses',{biz:s.biz||0,cat:'Stock purchase',amount:paid,meth:f.meth,date:f.date||today(),note:s.name+' +'+q+' '+s.unit,stock:true,stockId:s.id,ts:Date.now()});
@@ -390,13 +390,16 @@ H.pay=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job),a=num(f.amount
 H.cust=async(f,el)=>{await add('customers',{name:f.name.trim(),phone:f.phone.trim(),addr:f.addr,meas:{},ts:Date.now()});el.reset()};
 H.sale=async(f,el)=>{await add('sales',{biz:f.biz!=null?+f.biz:bizNew(),desc:f.desc,amount:num(f.amount),meth:f.meth,date:f.date||today(),ts:Date.now(),sid:f.sid,qty:num(f.qty)});if(f.sid&&num(f.qty)){const s=S.stock.find(x=>x.id===f.sid);if(s)await upd('stock',s.id,{qty:num(s.qty-num(f.qty))})}el.reset();el.date.value=today()};
 H.exp=async(f,el)=>{await add('expenses',{biz:f.biz!=null?+f.biz:bizNew(),cat:f.cat,amount:num(f.amount),meth:f.meth,date:f.date||today(),note:f.note,ts:Date.now()});el.reset();el.date.value=today()};
-H.stock=async(f,el)=>{await add('stock',{biz:f.biz!=null?+f.biz:bizNew(),name:f.name.trim(),unit:f.unit,qty:num(f.qty),cost:num(f.cost),alert:num(f.alert)});el.reset()};
+H.stock=async(f,el)=>{await add('stock',{biz:f.biz!=null?+f.biz:bizNew(),sell:num(f.sell),name:f.name.trim(),unit:f.unit,qty:num(f.qty),cost:num(f.cost),alert:num(f.alert)});el.reset()};
 H.svc=async(f,el)=>{await add('services',{name:f.name.trim(),price:num(f.price),lead:num(f.lead),acct:+f.acct||0,meas:f.meas.split(',').map(s=>s.trim()).filter(Boolean)});el.reset()};
 H.shop=async f=>{const accounts=[0,1,2].map(i=>({name:(f['a'+i+'name']||'').trim(),no:(f['a'+i+'no']||'').trim(),link:/^https:\/\//.test((f['a'+i+'link']||'').trim())?f['a'+i+'link'].trim():''})).filter(a=>a.name);await setShop({name:f.name,phone:f.phone,addr:f.addr,tin:f.tin,foot:f.foot,gst:!!f.gst,accounts});note('Shop details saved.')};
 
 /* ---------- events ---------- */
+document.addEventListener('keydown',e=>{if(e.target.id==='tq'&&e.key==='Enter'){e.preventDefault();const q=e.target.value.trim().toLowerCase();const s=S.stock.find(x=>String(x.code||'').toLowerCase()===q)||(S.stock.filter(x=>x.name.toLowerCase().includes(q)).length===1?S.stock.find(x=>x.name.toLowerCase().includes(q)):null);if(s){tillAdd(s);cart.q='';e.target.value='';drawTill();$('#tq').focus()}}});
 document.addEventListener('submit',e=>{const el=e.target,h=H[el.dataset.f];if(!h)return;e.preventDefault();safe(()=>h(Object.fromEntries(new FormData(el)),el,false))});
 document.addEventListener('input',e=>{if(e.target.closest('form')||/^bml/.test(e.target.id))dirty=true;
+ if(e.target.id==='tq'){cart.q=e.target.value;dirty=true;const g=$('#tgrid');if(g){const keep=e.target;drawTill();keep.focus()}}
+ if(e.target.dataset&&e.target.dataset.tp){cart.pays[e.target.dataset.tp]=e.target.value;dirty=true;const id=e.target.dataset.tp,pos=e.target.selectionStart;drawTill();const ni=document.querySelector('[data-tp="'+id+'"]');if(ni){ni.focus();try{ni.setSelectionRange(pos,pos)}catch(_){}}}
  if(e.target.id==='bmltx'){const p=bmlParse(e.target.value);if(p.amount)$('#bmla').value=p.amount;if(p.ref)$('#bmlr').value=p.ref;if(p.sender)$('#bmls').value=p.sender;if(p.amount)bmlMatch()}if(['fq','cq','rf','rt'].includes(e.target.id)){if(e.target.id==='fq')sessionStorageSet('jq',e.target.value);live()}if(e.target.name==='discount')drawItems()});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fs'){sessionStorageSet('js',t.value);live()}
@@ -406,10 +409,20 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='scbiz'){if(scan)scan.biz=+t.value;else scan=null;bizScan=+t.value}
  if(t.dataset.sl&&scan&&scan.result){const l=scan.result.lines[+t.dataset.sl],k=t.dataset.k;l[k]=['qty','amount'].includes(k)?num(t.value):t.value;if(k==='use'||k==='sid')drawScan();else drawScan()}
  if(t.dataset.sh&&scan&&scan.result){scan.result[t.dataset.sh]=t.dataset.sh==='total'?num(t.value):t.value;if(t.dataset.sh==='total')drawScan()}
+ if(t.dataset.tl){const[i,k]=t.dataset.tl.split(':');const l=cart.lines[+i];if(l){l[k]=num(t.value);if(k==='qty'&&l.qty<=0)cart.lines.splice(+i,1)}drawTill()}
+ if(t.dataset.tf){cart[t.dataset.tf]=t.dataset.tf==='disc'?num(t.value):t.value;drawTill()}
  if(t.dataset.sacct)safe(()=>upd('services',t.dataset.sacct,{acct:+t.value}))});
 document.addEventListener('click',e=>{const b=e.target.closest('button,[data-close]');if(!b)return;const d=b.dataset;
  if('close' in d&&(b.tagName==='BUTTON'||e.target===b)){modal('');return}
  if(d.biz!==undefined){setBiz(+d.biz);return}
+ if(d.rcpt){const s=S.sales.find(x=>x.id===d.rcpt);if(s)showReceipt(s);return}
+ if(d.tadd){const s=S.stock.find(x=>x.id===d.tadd);if(s)tillAdd(s);return}
+ if(d.tq){const[i,k]=d.tq.split(':').map(Number);const l=cart.lines[i];if(l){l.qty=num(num(l.qty)+k);if(l.qty<=0)cart.lines.splice(i,1)}drawTill();return}
+ if(d.trm!==undefined){cart.lines.splice(+d.trm,1);drawTill();return}
+ if(d.tfull){const t=cartTotals();cart.pays={Cash:'',Transfer:'',Card:''};cart.pays[d.tfull]=String(t.total);drawTill();return}
+ if(b.id==='tcadd'){const n=($('#tcn').value||'').trim(),p=num($('#tcp').value),q=num($('#tcq').value)||1;if(!n)return;cart.lines.push({sid:'',name:n,unit:'pcs',qty:q,price:p});$('#tcn').value='';$('#tcp').value='';$('#tcq').value=1;drawTill();return}
+ if(b.id==='tclear'){cart={lines:[],disc:0,pays:{Cash:'',Transfer:'',Card:''},cid:'',q:''};drawTill();return}
+ if(b.id==='tdone'&&!b.disabled){b.disabled=true;safe(tillDone);return}
  if('savecats' in d&&BIZ>=0){const list=[...new Set($('#excats').value.split('\n').map(s=>s.trim()).filter(Boolean))];if(!list.length)return;safe(async()=>{await setShop({expCats:{...(S.shop.expCats||{}),[String(BIZ)]:list}});dirty=false;render(true);note(acctName(BIZ)+' categories saved.')});return}
  if(b.id==='scsave'&&scan&&scan.result){b.disabled=true;b.textContent='Saving…';safe(saveScan).finally(()=>{b.disabled=false});return}
  if(b.id==='scclear'){scan=null;drawScan();return}
@@ -512,6 +525,44 @@ async function showInvoice(id){const s=await db.collection('invoices').doc(id).g
  const src=v.data?'data:'+v.mime+';base64,'+v.data:'';
  modal(`<h2>${esc(v.supplier||'Invoice')} ${v.invoiceNo?'#'+esc(v.invoiceNo):''}</h2><p class="mute">${fdate(v.date)} · ${rf(v.total)}</p>${src?(v.mime==='application/pdf'?`<p><a href="${src}" download="invoice.pdf">Open the PDF</a></p>`:`<img src="${src}" alt="Invoice" style="max-width:100%;border-radius:8px">`):'<p class="mute">The file was too large to keep.</p>'}<div class="acts" style="margin-top:12px"><button class="ghost" data-close>Close</button></div>`)}
 
+/* ---------- till (counter sales) ---------- */
+let cart={lines:[],disc:0,pays:{Cash:'',Transfer:'',Card:''},cid:'',q:''};
+const cartSub=()=>cart.lines.reduce((a,l)=>a+num(l.qty)*num(l.price),0);
+const cartTotals=()=>{const sub=num(cartSub()),disc=Math.min(num(cart.disc),sub),base=num(sub-disc),gst=gstOn()?num(base*0.08):0;return{sub,disc,gst,total:num(base+gst)}};
+function tillAdd(s){const l=cart.lines.find(x=>x.sid&&x.sid===s.id);if(l)l.qty=num(l.qty)+1;else cart.lines.push({sid:s.id,name:s.name,unit:s.unit,qty:1,price:num(s.sell)||num(s.cost)});drawTill()}
+V.till=()=>`<div class="two"><div class="card"><h2>Items</h2>
+ <label>Search or scan barcode<input id="tq" autocomplete="off" placeholder="Type a name or scan, then Enter" value="${esc(cart.q)}"></label>
+ <div id="tgrid" style="display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:12px"></div>
+ <details style="margin-top:12px"><summary class="mute">Add an item that isn't in stock</summary><div class="row" style="margin-top:8px"><label>Item<input id="tcn"></label><label>Price (Rf)<input id="tcp" type="number" step="0.01" min="0"></label><label>Qty<input id="tcq" type="number" step="1" min="1" value="1"></label></div><button type="button" class="ghost" id="tcadd">Add to sale</button></details>
+ <p class="mute" style="margin-top:10px">Set selling prices and barcodes in Fabric &amp; stock → Edit.</p></div>
+ <div class="card"><h2>Sale</h2><div id="tcart"></div></div></div>`;
+function drawTill(){const g=$('#tgrid'),c=$('#tcart');if(!g||!c)return;const q=(cart.q||'').toLowerCase().trim();
+ const items=S.stock.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.code||'')===q).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60);
+ g.innerHTML=items.length?items.map(s=>`<button type="button" class="ghost" data-tadd="${esc(s.id)}" style="text-align:left;min-height:64px;padding:10px"><b style="display:block">${esc(s.name)}</b><span class="mute">${num(s.sell)?rf(s.sell):'<span class="late">no price</span>'} · ${num(s.qty)} ${esc(s.unit)}</span></button>`).join(''):'<p class="empty">No stock items match. Add one below, or in Fabric &amp; stock.</p>';
+ const t=cartTotals(),paid=num(Object.values(cart.pays).reduce((a,v)=>a+num(v),0)),cashIn=num(cart.pays.Cash),other=num(paid-cashIn),change=num(Math.max(0,paid-t.total)),short=num(Math.max(0,t.total-paid));
+ c.innerHTML=cart.lines.length?`<table><tbody>${cart.lines.map((l,i)=>`<tr><td><b>${esc(l.name)}</b><div class="acts" style="margin-top:4px"><button type="button" class="sm ghost" data-tq="${i}:-1" aria-label="One less">−</button><input type="number" step="0.01" min="0" data-tl="${i}:qty" value="${num(l.qty)}" style="width:70px;min-height:36px;margin:0"><button type="button" class="sm ghost" data-tq="${i}:1" aria-label="One more">+</button><span class="mute">× </span><input type="number" step="0.01" min="0" data-tl="${i}:price" value="${num(l.price)}" style="width:90px;min-height:36px;margin:0"></div></td><td class="n">${rf(num(l.qty)*num(l.price))}<div><button type="button" class="sm del" data-trm="${i}">Remove</button></div></td></tr>`).join('')}</tbody></table>
+ <div class="row" style="margin-top:10px"><label>Discount (Rf)<input type="number" step="0.01" min="0" data-tf="disc" value="${num(cart.disc)||''}"></label><label>Customer (optional)<select data-tf="cid"><option value="">Walk-in</option>${opts(S.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]),cart.cid)}</select></label></div>
+ <p style="font-size:15px">Subtotal ${rf(t.sub)}${t.disc?' · Discount −'+rf(t.disc):''}${t.gst?' · GST 8% '+rf(t.gst):''}</p>
+ <p style="font:700 clamp(26px,5vw,34px) Sora,sans-serif;margin:4px 0 12px">Total ${rf(t.total)}</p>
+ <div class="row">${METH.map(m=>`<label>${m}<input type="number" step="0.01" min="0" data-tp="${m}" value="${esc(cart.pays[m])}" placeholder="0"></label>`).join('')}</div>
+ <div class="acts" style="margin-bottom:10px"><button type="button" class="sm ghost" data-tfull="Cash">All cash</button><button type="button" class="sm ghost" data-tfull="Transfer">All transfer</button><button type="button" class="sm ghost" data-tfull="Card">All card</button></div>
+ ${change>0?`<p class="go" style="font-size:20px;color:var(--ok)"><b>Change to give: ${rf(change)}</b></p>`:''}${short>0&&paid>0?`<p class="late">Still to pay: ${rf(short)}</p>`:''}${change>0&&change>cashIn?'<p class="late">Change is more than the cash taken. Check the amounts.</p>':''}
+ <div class="acts"><button type="button" id="tdone" ${paid>=t.total&&t.total>0&&!(change>cashIn)?'':'disabled style="opacity:.5"'}>Complete sale</button><button type="button" class="ghost" id="tclear">Clear</button></div>`
+ :'<p class="empty">Tap an item to start a sale.</p>'}
+function receiptText(s){const A=ACCTS(),L=[];L.push(((A[s.biz||0]||{}).name||S.shop.name||'Fanaaru').toUpperCase());if(S.shop.addr)L.push(S.shop.addr);if(S.shop.phone)L.push('Tel '+S.shop.phone);if(S.shop.tin)L.push('TIN '+S.shop.tin);
+ L.push('------------------------------','Receipt '+s.no+'   '+fdate(s.date)+' '+(s.time||''));if(s.custName)L.push('Customer: '+s.custName);L.push('------------------------------');
+ (s.items||[]).forEach(i=>L.push(i.qty+' x '+i.name+'  '+rf(i.qty*i.price)));L.push('------------------------------');if(s.disc)L.push('Discount: -'+rf(s.disc));if(s.gst)L.push('GST 8%: '+rf(s.gst));L.push('TOTAL: '+rf(s.amount));
+ (s.pays||[]).forEach(p=>L.push(p.meth+': '+rf(p.amount)));if(s.change)L.push('Change: '+rf(s.change));L.push('','Thank you!');return L.join('\n')}
+function showReceipt(s){modal(`<h2>Receipt ${esc(s.no)}</h2><div class="slip" id="rcpt">${esc(receiptText(s))}</div><div class="acts" style="margin-top:12px">${window.Android?'<button data-share="rcpt">Share receipt</button>':''}<button data-copy="rcpt"${window.Android?' class="ghost"':''}>Copy receipt</button><button class="ghost" data-close>Close</button></div>`)}
+async function tillDone(){const t=cartTotals(),pays=METH.map(m=>({meth:m,amount:num(cart.pays[m])})).filter(p=>p.amount>0);const paid=pays.reduce((a,p)=>a+p.amount,0);if(!cart.lines.length||paid<t.total)return;
+ const change=num(paid-t.total);const cashIdx=pays.findIndex(p=>p.meth==='Cash');if(change>0&&cashIdx>=0)pays[cashIdx].amount=num(pays[cashIdx].amount-change);
+ const n=num(S.shop.nextSale)||1;await setShop({nextSale:n+1});const d=new Date(),c=cust(cart.cid);
+ const s={no:'S-'+String(n).padStart(4,'0'),biz:bizNew(),desc:cart.lines.map(l=>num(l.qty)+'× '+l.name).join(', '),items:cart.lines.map(l=>({sid:l.sid||'',name:l.name,qty:num(l.qty),price:num(l.price)})),
+  disc:t.disc,gst:t.gst,amount:t.total,pays:pays.filter(p=>p.amount>0),meth:pays.filter(p=>p.amount>0).length>1?'Split':(pays.find(p=>p.amount>0)||{meth:'Cash'}).meth,change,cid:cart.cid||'',custName:c.name||'',date:today(),time:d.toTimeString().slice(0,5),ts:Date.now()};
+ await add('sales',s);
+ for(const l of cart.lines){if(!l.sid)continue;const st=R.stock.find(x=>x.id===l.sid);if(st)await upd('stock',st.id,{qty:num(num(st.qty)-num(l.qty))})}
+ cart={lines:[],disc:0,pays:{Cash:'',Transfer:'',Card:''},cid:'',q:''};drawTill();showReceipt(s);note('Sale '+s.no+' saved: '+rf(s.amount)+(change?' · change '+rf(change):''))}
+
 /* ---------- render ---------- */
 function route(){const r=location.hash.slice(1);return V[r]?r:'dashboard'}
 function live(){const v=V[route()];if(v.live&&$('#live'))$('#live').innerHTML=v.live()}
@@ -520,7 +571,7 @@ function render(full){const r=route(),v=V[r];
  const A=ACCTS();if(BIZ>=A.length)BIZ=-1;$('#shopName').textContent=BIZ>=0?A[BIZ].name:'Fanaaru Investment';
  const th=THEME[BIZ>=0?BIZ%THEME.length:0],rs=document.documentElement.style;rs.setProperty('--plumbg',BIZ>=0?th[0]:'#2b2230');rs.setProperty('--plum','light-dark('+th[0]+','+th[2]+')');
  $('#biz').innerHTML=A.length>1?[...A.map((a,i)=>[i,a.name]),[-1,'Both']].map(([i,n])=>`<button type="button" role="tab" aria-selected="${i===BIZ}" class="${i===BIZ?'on':''}" data-biz="${i}">${esc(n)}</button>`).join(''):'';
- if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();}
+ if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();if(r==='till')drawTill();}
  live()}
 $('#tape').innerHTML=Array.from({length:60},(_,i)=>`<span style="left:${i*50+3}px">${i}</span>`).join('');
 addEventListener('hashchange',()=>{dirty=false;modal('');render(true);scrollTo(0,0)});
