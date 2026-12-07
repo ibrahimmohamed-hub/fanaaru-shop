@@ -20,6 +20,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.print.PrintAttributes
+import android.print.PrintManager
 
 /** The shop portal, inside the app. The same website as ibrahimmohamed-hub.github.io/fanaaru-shop. */
 class MainActivity : Activity() {
@@ -132,12 +134,31 @@ class MainActivity : Activity() {
     }
 
     /** Lets the portal share and copy slips on the phone. */
+    private var printView: WebView? = null
+
     inner class Bridge {
         @JavascriptInterface
         fun share(text: String) {
             runOnUiThread {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 startActivity(Intent.createChooser(send, "Send slip"))
+            }
+        }
+
+        /** Quotations and invoices: Android's print screen, which can also "Save as PDF". */
+        @JavascriptInterface
+        fun print(html: String, title: String) {
+            runOnUiThread {
+                val w = WebView(this@MainActivity)
+                printView = w
+                w.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        val pm = getSystemService(PRINT_SERVICE) as PrintManager
+                        pm.print(title, view.createPrintDocumentAdapter(title),
+                            PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+                    }
+                }
+                w.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
             }
         }
 

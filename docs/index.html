@@ -81,17 +81,17 @@ body.staff a[href="#new-job"]{display:none}
 <div id="modal"></div>
 <script>
 {
-const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
+const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['quotes','Quotes & invoices'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
 const OWNERS=['fanaaruinvestment@gmail.com'];let ROLE='owner';
-const COLS=['customers','jobs','sales','expenses','stock','services','payments','transfers'];
-const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{},devices:[]};
+const COLS=['customers','jobs','quotes','sales','expenses','stock','services','payments','transfers'];
+const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{},devices:[],quotes:[]};
 const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[]};
 /* Business switch: -1 = both, 0 = first account (Fanaaru Tailors), 1 = second (Fanaaru Cushion) */
 let BIZ=-1;try{const q=new URLSearchParams(location.search).get('biz');if(q)BIZ=q==='cushion'?1:q==='tailors'?0:-1;else{const v=localStorage.getItem('ft-biz');if(v!==null)BIZ=+v}}catch(e){}
 const THEME=[['#5b1a46','#2a1426','#d58bbd'],['#1e4f5c','#11303a','#8fd0dd'],['#3d4a1e','#232b10','#c3d68a']];
 const bizOfJob=id=>{const j=R.jobs.find(x=>x.id===id);return j?(j.acct||0):-1};
 const bizOfName=n=>n?ACCTS().findIndex(a=>a.name===n):-1;
-function bizOf(c,x){if(c==='jobs'||c==='services')return x.acct||0;if(c==='payments'){const b=x.jobId?bizOfJob(x.jobId):-1;return b>=0?b:bizOfName(x.acctName)}if(c==='transfers'){const b=bizOfName(x.acctName);return b>=0?b:(x.jobId?bizOfJob(x.jobId):-1)}return x.biz||0}
+function bizOf(c,x){if(c==='jobs'||c==='services'||c==='quotes')return x.acct||0;if(c==='payments'){const b=x.jobId?bizOfJob(x.jobId):-1;return b>=0?b:bizOfName(x.acctName)}if(c==='transfers'){const b=bizOfName(x.acctName);return b>=0?b:(x.jobId?bizOfJob(x.jobId):-1)}return x.biz||0}
 /* A customer belongs to every department they have a job or sale in (or were added under). */
 function custBiz(){const m={};const put=(id,b)=>{if(id&&b>=0)(m[id]=m[id]||new Set()).add(b)};
  (R.customers||[]).forEach(c=>{if(c.biz!=null)put(c.id,+c.biz)});(R.jobs||[]).forEach(j=>put(j.cid,j.acct||0));(R.sales||[]).forEach(s=>put(s.cid,s.biz||0));return m}
@@ -161,7 +161,7 @@ function jobTable(list,full){if(!list.length)return'';const t=today();
  <td class="${open(j)&&j.promised&&j.promised<t&&j.status!=='ready'?'late':''}">${fdate(j.promised)}</td>
  <td>${full?`<select data-status="${esc(j.id)}" aria-label="Status">${opts(STAT,j.status)}</select>`:`<span class="pill p-${esc(j.status)}">${esc((STAT.find(s=>s[0]===j.status)||[,''])[1])}</span>`}</td>
  <td class="n">${rf(j.total)}</td><td class="n ${bal(j)>0?'late':''}">${rf(bal(j))}</td>
- <td><div class="acts">${bal(j)>0&&j.status!=='cancelled'?`<button class="sm" data-pay="${esc(j.id)}">Pay</button>`:''}<button class="sm ghost" data-slip="${esc(j.id)}">Slip</button></div></td></tr>`).join('')}</tbody></table></div>`}
+ <td><div class="acts">${bal(j)>0&&j.status!=='cancelled'?`<button class="sm" data-pay="${esc(j.id)}">Pay</button>`:''}<button class="sm ghost" data-slip="${esc(j.id)}">Slip</button><button class="sm ghost" data-jinv="${esc(j.id)}">Invoice</button></div></td></tr>`).join('')}</tbody></table></div>`}
 
 V['new-job']=()=>{const c=R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  if(!S.services.length)return `<div class="card"><h2>Add your garments first</h2><p>Each garment keeps its own measurement list and price.</p><a class="btn" href="#services">Set up garments</a></div>`;
@@ -422,6 +422,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-clo
   if(d.bmldisc){modal(`<form data-f="bmldisc" data-job="${esc(j.id)}"><h2>Transfer with discount</h2><table style="margin-bottom:10px"><tbody><tr><td>${esc(j.no)} · ${esc(j.custName)}</td><td></td></tr><tr><td>Original price</td><td class="n">${rf(jobSub(j))}</td></tr><tr><td>Owes</td><td class="n">${rf(bal(j))}</td></tr><tr><td>Transfer received</td><td class="n">${rf(a)}</td></tr><tr><td><b>Discount</b></td><td class="n"><b>${rf(bal(j)-a)}</b></td></tr></tbody></table><label>Reason for discount<input name="dreason" placeholder="e.g. regular customer"></label><div class="acts" style="margin-top:12px"><button>Record transfer and discount</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`);return}
   b.disabled=true;bmlRecord(j,0,'')}}
  if(d.sedit)showSEdit(d.sedit);if(d.restock)showRestock(d.restock);if(d.mv)showMove(d.mv);
+ if(d.qnew){showQuote('');return}if(d.qview){showQuoteDoc(d.qview);return}if(d.qedit){showQuote(d.qedit);return}
+ if(d.qadd){$('#qlines').insertAdjacentHTML('beforeend',qLine());return}if(d.qrm){const r=b.closest('.qline');if($('#qlines').children.length>1)r.remove();qDraw();return}
+ if(d.qst){const [id,st]=d.qst.split(':');safe(async()=>{await upd('quotes',id,{status:st});note('Quotation marked '+st+'.');showQuoteDoc(id)});return}
+ if(d.qjob){const x=S.quotes.find(q=>q.id===d.qjob);if(x)safe(async()=>{b.disabled=true;await quoteToJob(x);modal('');note('Job made from '+x.no+'. You can add measurements on the job.');location.hash='#jobs'});return}
+ if(d.qinv){const x=S.quotes.find(q=>q.id===d.qinv);if(x&&x.jobId)safe(()=>showJobInvoice(x.jobId));return}
+ if(d.jinv){safe(()=>showJobInvoice(d.jinv));return}
+ if(d.docprint){docPrint();return}if(d.docshare&&window.Android){window.Android.share(docText(DOC));return}if(d.doccopy){const t=docText(DOC);if(window.Android)window.Android.copy(t);else navigator.clipboard.writeText(t).then(()=>note('Copied.'));return}
  if(d.slip)showSlip(d.slip);if(d.pay)showPay(d.pay);if(d.cust)showCust(d.cust);
  if(b.id==='jadd'&&$('#jsv').value==='custom'){const name=($('#cxname').value||'').trim();if(!name){note('Write what the custom job is, e.g. Curtains.');$('#cxname').focus();return}
   const meas=parseMeas($('#cxmeas').value||''),price=num($('#jp').value),save=$('#cxsave').checked,qty=Math.max(1,parseInt($('#jq').value)||1),unit=$('#ju').value,nt=$('#jn').value.trim();
@@ -582,6 +589,86 @@ async function tillDone(){const t=cartTotals(),pays=METH.map(m=>({meth:m,amount:
 
 /* ---------- render ---------- */
 function route(){const r=location.hash.slice(1);if(ROLE==='staff')return 'transfers';return V[r]?r:'dashboard'}
+/* ---------- quotations & invoices ---------- */
+const QST=[['draft','Draft'],['sent','Sent'],['accepted','Accepted'],['declined','Declined'],['converted','Job made']];
+const docSub=d=>num((d.items||[]).reduce((a,i)=>a+num(i.qty)*num(i.price),0));
+function docTot(items,disc,gst){const sub=num(items.reduce((a,i)=>a+num(i.qty)*num(i.price),0)),base=Math.max(sub-num(disc),0),g=gst?num(base*0.08):0;return{sub,disc:num(disc),gst:g,total:num(base+g)}}
+V.quotes=()=>`<div class="card"><h2>Quotes & invoices</h2><p class="mute">Give a customer a price before the work (quotation), or a proper bill for a job (invoice). Both can be printed, saved as PDF or shared.</p>
+ <div class="acts"><button data-qnew="1">+ New quotation</button></div>
+ <div class="row" style="margin-top:10px"><label>Search<input id="qq" placeholder="Number, customer, item"></label></div></div><div id="live"></div>`;
+V.quotes.live=()=>{const q=(($('#qq')||{}).value||'').toLowerCase().trim();const hit=x=>!q||JSON.stringify(x).toLowerCase().includes(q);
+ const qs=S.quotes.filter(hit).sort((a,b)=>(b.ts||0)-(a.ts||0)),inv=S.jobs.filter(j=>j.invNo).filter(hit).sort((a,b)=>(b.invTs||0)-(a.invTs||0));
+ return `<div class="card"><h3 style="margin-top:0">Quotations</h3>${qs.length?`<div class="scroll"><table class="stack"><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>For</th><th>Status</th><th class="n">Total</th><th></th></tr></thead><tbody>${qs.map(x=>`<tr><td><b>${esc(x.no)}</b><div class="mute">${esc(acctName(x.acct||0))}</div></td><td>${fdate(x.date)}${x.valid&&x.valid<today()&&!['converted','declined'].includes(x.status)?'<div class="late">expired</div>':''}</td><td>${esc(x.custName)}<div class="mute">${esc(x.phone||'')}</div></td><td>${esc((x.items||[]).map(i=>i.qty+'× '+i.service).join(', '))}</td><td><span class="pill">${esc((QST.find(s=>s[0]===x.status)||[,x.status])[1])}</span>${x.jobNo?' '+esc(x.jobNo):''}</td><td class="n">${rf(x.total)}</td><td><div class="acts"><button class="sm" data-qview="${esc(x.id)}">Open</button></div></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No quotations yet.</p>'}</div>
+ <div class="card"><h3 style="margin-top:0">Invoices</h3><p class="mute" style="margin-top:0">To make an invoice, tap <b>Invoice</b> on a job in Jobs (or on an accepted quotation).</p>${inv.length?`<div class="scroll"><table class="stack"><thead><tr><th>No.</th><th>Date</th><th>Job</th><th>Customer</th><th class="n">Total</th><th class="n">Balance</th><th></th></tr></thead><tbody>${inv.map(j=>`<tr><td><b>${esc(j.invNo)}</b><div class="mute">${esc(acctName(j.acct||0))}</div></td><td>${fdate(j.invDate)}</td><td>${esc(j.no)}</td><td>${esc(j.custName)}</td><td class="n">${rf(j.total)}</td><td class="n ${bal(j)>0?'late':''}">${bal(j)>0?rf(bal(j)):'Paid'}</td><td><button class="sm" data-jinv="${esc(j.id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No invoices yet.</p>'}</div>`};
+/* editor */
+function qLine(i={}){const sv=S.services;return `<div class="row qline" style="align-items:end"><label style="flex:3">Item / work<input name="qd" list="qsv" value="${esc(i.service||'')}" placeholder="e.g. Sofa repair, 3-seater"></label><label style="flex:1">Qty<input name="qn" type="number" min="0" step="any" value="${esc(i.qty??1)}"></label><label style="flex:1.4">Price each (Rf)<input name="qp" type="number" step="0.01" min="0" value="${esc(i.price??'')}"></label><button type="button" class="sm del" data-qrm="1" style="margin-bottom:6px">✕</button></div>`}
+function showQuote(id){const x=id?S.quotes.find(q=>q.id===id):null;const c=R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));const ac=x?String(x.acct||0):String(bizNew());
+ modal(`<form data-f="quote" data-id="${esc(id||'')}"><h2>${x?'Edit quotation '+esc(x.no):'New quotation'}</h2>
+ <datalist id="qsv">${S.services.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist>
+ <div class="row"><label>From<select name="acct" id="qacct">${opts(ACCTS().map((a,i)=>[String(i),a.name]),ac)}</select></label><label>Customer<select name="cid" id="qcid"><option value="">+ New / not in list</option>${opts(c.map(k=>[k.id,k.name+(k.phone?' · '+k.phone:'')]),x?x.cid||'':'')}</select></label></div>
+ <div class="row" id="qnew"><label>Name<input name="name" value="${esc(x&&!x.cid?x.custName:'')}"></label><label>Phone<input name="phone" inputmode="tel" value="${esc(x&&!x.cid?x.phone:'')}"></label></div>
+ <label>Address / company (optional)<input name="addr" value="${esc(x?x.addr||'':'')}"></label>
+ <h3 style="margin:12px 0 4px">Items</h3><div id="qlines">${(x?x.items:[{}]).map(qLine).join('')}</div>
+ <div class="acts" style="margin:6px 0 12px"><button type="button" class="ghost" data-qadd="1">+ Add line</button></div>
+ <div class="row"><label>Discount (Rf)<input name="discount" type="number" step="0.01" min="0" value="${esc(x?x.discount||0:0)}"></label><label>GST 8%<select name="gst">${opts([['0','No GST'],['1','Add GST 8%']],x?(x.gst>0?'1':'0'):(gstOn()?'1':'0'))}</select></label><label>Valid for (days)<input name="days" type="number" min="1" value="${x&&x.valid?Math.max(1,Math.round((new Date(x.valid)-new Date(x.date))/864e5)):14}"></label></div>
+ <label>Notes / terms (printed)<textarea name="notes" rows="3" placeholder="e.g. 50% advance before work starts. Fabric extra if needed.">${esc(x?x.notes||'':'')}</textarea></label>
+ <p id="qtot" class="mute"></p>
+ <div class="acts"><button>Save quotation</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`);qDraw()}
+function qRead(f){return [...f.querySelectorAll('.qline')].map(r=>({service:r.querySelector('[name=qd]').value.trim(),qty:num(r.querySelector('[name=qn]').value),price:num(r.querySelector('[name=qp]').value)})).filter(i=>i.service&&i.qty>0)}
+function qDraw(){const f=$('form[data-f=quote]');if(!f)return;$('#qnew').style.display=f.elements.cid.value?'none':'';const t=docTot(qRead(f),f.elements.discount.value,f.elements.gst.value==='1');$('#qtot').innerHTML=`Subtotal ${rf(t.sub)} · Discount ${rf(t.disc)}${t.gst?' · GST 8% '+rf(t.gst):''} · <b>Total ${rf(t.total)}</b>`}
+H.quote=async(f,el)=>{const items=qRead(el);if(!items.length){note('Add at least one item with a quantity.');return}
+ const id=el.dataset.id,old=id?S.quotes.find(q=>q.id===id):null,c=f.cid?cust(f.cid):null;if(!c&&!f.name.trim()){note('Enter the customer name.');return}
+ items.forEach(i=>{const s=S.services.find(v=>v.name.toLowerCase()===i.service.toLowerCase());if(s)i.sid=s.id});
+ const t=docTot(items,f.discount,f.gst==='1'),date=old?old.date:today();
+ const d={acct:+f.acct||0,cid:c?c.id:'',custName:c?c.name:f.name.trim(),phone:c?c.phone||'':f.phone.trim(),addr:(f.addr||'').trim()||(c&&c.addr)||'',items,discount:t.disc,gst:t.gst,total:t.total,notes:f.notes||'',date,valid:addDays(date,Math.max(1,num(f.days)||14))};
+ let qid=id;if(old)await upd('quotes',id,d);else{const n=num(S.shop.nextQuote)||1;await setShop({nextQuote:n+1});qid=await add('quotes',{...d,no:'Q-'+String(n).padStart(4,'0'),status:'draft',ts:Date.now()})}
+ modal('');note('Quotation saved.');setTimeout(()=>showQuoteDoc(qid),150)};
+/* make a job from a quotation */
+async function quoteToJob(x){if(x.jobId)return x.jobId;let cid=x.cid;
+ if(!cid)cid=await add('customers',{name:x.custName,phone:x.phone||'',addr:x.addr||'',biz:x.acct||0,meas:{},ts:Date.now()});
+ const n=(num(S.shop.next)||S.jobs.length+1);await setShop({next:n+1});const no='J-'+String(n).padStart(4,'0');
+ const items=x.items.map(i=>({sid:i.sid||'custom',custom:!i.sid,service:i.service,qty:i.qty,price:i.price,unit:'in',meas:{},note:''}));
+ const jid=await add('jobs',{no,acct:x.acct||0,acctName:acctName(x.acct||0),cid,custName:x.custName,phone:x.phone||'',items,discount:x.discount||0,gst:x.gst||0,total:x.total,paid:0,status:'pending',promised:'',date:today(),ts:Date.now(),slipNote:'From quotation '+x.no,inote:'',quoteId:x.id,quoteNo:x.no});
+ await upd('quotes',x.id,{status:'converted',jobId:jid,jobNo:no,cid});return jid}
+/* invoice number on a job */
+async function ensureInvoice(j){if(j.invNo)return j;const n=num(S.shop.nextInv)||1;await setShop({nextInv:n+1});const u={invNo:'INV-'+String(n).padStart(4,'0'),invDate:today(),invDue:j.promised&&j.promised>today()?j.promised:addDays(today(),7),invTs:Date.now()};await upd('jobs',j.id,u);return{...j,...u}}
+/* the printable document */
+function docData(kind,x){const A=ACCTS()[x.acct||0]||{},c=x.cid?cust(x.cid):{};return{kind,no:kind==='invoice'?x.invNo:x.no,date:kind==='invoice'?x.invDate:x.date,until:kind==='invoice'?x.invDue:x.valid,
+ from:A.name||S.shop.name||'Fanaaru',acctNo:A.no||'',addr:S.shop.addr||'',phone:S.shop.phone||'',tin:S.shop.tin||'',foot:S.shop.foot||'',
+ to:x.custName||'',toPhone:x.phone||c.phone||'',toAddr:x.addr||c.addr||'',ref:kind==='invoice'?'Job '+x.no+(x.quoteNo?' · Quotation '+x.quoteNo:''):'',
+ items:x.items||[],sub:docSub(x),disc:num(x.discount),gst:num(x.gst),total:num(x.total),paid:kind==='invoice'?num(x.paid):0,notes:kind==='invoice'?'':(x.notes||'')}}
+function docHtml(d){const inv=d.kind==='invoice',title=inv?(d.gst>0?'TAX INVOICE':'INVOICE'):'QUOTATION',r=v=>num(v).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
+ return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title+' '+d.no)}</title><style>
+ @page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:13px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d1520;margin:0;padding:18px}
+ .top{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #5b2a55;padding-bottom:12px}.co{font-size:22px;font-weight:700;color:#5b2a55}.t{font-size:22px;font-weight:700;letter-spacing:.06em;text-align:right}
+ .meta{text-align:right;margin-top:4px}.mute{color:#6b5f6e}.two{display:flex;justify-content:space-between;gap:20px;margin:16px 0}.box h4{margin:0 0 4px;font-size:11px;letter-spacing:.08em;color:#6b5f6e;text-transform:uppercase}
+ table{width:100%;border-collapse:collapse;margin-top:6px}th{background:#f3ecf2;text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:8px}td{padding:8px;border-bottom:1px solid #e6dde5;vertical-align:top}.n{text-align:right;white-space:nowrap}
+ .tot{margin-left:auto;width:min(320px,100%);margin-top:10px}.tot td{border:0;padding:4px 8px}.grand td{font-size:16px;font-weight:700;border-top:2px solid #1d1520;padding-top:8px}.due td{font-size:15px;font-weight:700;color:#9b1c31}
+ .pay{margin-top:18px;padding:10px 12px;background:#f7f3f7;border-radius:6px}.foot{margin-top:24px;text-align:center;color:#6b5f6e;font-size:12px}
+ </style></head><body>
+ <div class="top"><div><div class="co">${esc(d.from)}</div><div class="mute">${esc(d.addr)}${d.phone?'<br>Tel '+esc(d.phone):''}${d.tin?'<br>TIN '+esc(d.tin):''}</div></div>
+ <div><div class="t">${title}</div><div class="meta"><b>${esc(d.no)}</b><br>Date: ${esc(fdate(d.date))}${d.until?`<br>${inv?'Due':'Valid until'}: ${esc(fdate(d.until))}`:''}</div></div></div>
+ <div class="two"><div class="box"><h4>${inv?'Bill to':'Prepared for'}</h4><b>${esc(d.to)}</b>${d.toPhone?'<br>'+esc(d.toPhone):''}${d.toAddr?'<br>'+esc(d.toAddr):''}</div>${d.ref?`<div class="box" style="text-align:right"><h4>Reference</h4>${esc(d.ref)}</div>`:''}</div>
+ <table><thead><tr><th style="width:28px">#</th><th>Description</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Amount (MVR)</th></tr></thead><tbody>
+ ${d.items.map((i,k)=>`<tr><td>${k+1}</td><td>${esc(i.service)}${i.note?`<div class="mute">${esc(i.note)}</div>`:''}</td><td class="n">${esc(i.qty)}</td><td class="n">${r(i.price)}</td><td class="n">${r(num(i.qty)*num(i.price))}</td></tr>`).join('')}</tbody></table>
+ <table class="tot"><tbody><tr><td>Subtotal</td><td class="n">${r(d.sub)}</td></tr>${d.disc?`<tr><td>Discount</td><td class="n">−${r(d.disc)}</td></tr>`:''}${d.gst?`<tr><td>GST 8%</td><td class="n">${r(d.gst)}</td></tr>`:''}
+ <tr class="grand"><td>Total (MVR)</td><td class="n">${r(d.total)}</td></tr>${inv?`<tr><td>Paid</td><td class="n">${r(d.paid)}</td></tr><tr class="due"><td>Balance due</td><td class="n">${r(Math.max(d.total-d.paid,0))}</td></tr>`:''}</tbody></table>
+ ${d.notes?`<div class="pay"><b>Notes</b><br>${esc(d.notes).replace(/\n/g,'<br>')}</div>`:''}
+ ${d.acctNo?`<div class="pay"><b>Payment by bank transfer</b><br>BML account: <b>${esc(d.acctNo)}</b> · ${esc(d.from)}<br>Please write <b>${esc(d.no)}</b> in the remarks.</div>`:''}
+ <div class="foot">${esc(d.foot||'Thank you for choosing '+d.from)}</div></body></html>`}
+function docText(d){const inv=d.kind==='invoice',L=[(inv?'INVOICE ':'QUOTATION ')+d.no,d.from,'Date: '+fdate(d.date)+(d.until?(inv?' · Due: ':' · Valid until: ')+fdate(d.until):''),'To: '+d.to,''];
+ d.items.forEach(i=>L.push(`${i.qty} × ${i.service} @ ${rf(i.price)} = ${rf(num(i.qty)*num(i.price))}`));L.push('------------------------------','Subtotal: '+rf(d.sub));if(d.disc)L.push('Discount: -'+rf(d.disc));if(d.gst)L.push('GST 8%: '+rf(d.gst));L.push('TOTAL: '+rf(d.total));
+ if(inv){L.push('Paid: '+rf(d.paid),'Balance due: '+rf(Math.max(d.total-d.paid,0)))}if(d.notes)L.push('',d.notes);if(d.acctNo)L.push('','Pay to BML '+d.acctNo+' ('+d.from+'), remarks: '+d.no);return L.join('\n')}
+let DOC=null;
+function showDoc(d,extra){DOC=d;modal(`<h2>${d.kind==='invoice'?'Invoice':'Quotation'} ${esc(d.no)}</h2><iframe id="docf" title="Document preview" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
+ <div class="acts" style="margin-top:12px"><button data-docprint="1">${window.Android?'Print / save PDF':'Print / save as PDF'}</button>${window.Android?'<button class="ghost" data-docshare="1">Share as text</button>':''}<button class="ghost" data-doccopy="1">Copy text</button>${extra||''}<button class="ghost" data-close>Close</button></div>`);
+ $('#docf').srcdoc=docHtml(d)}
+function docPrint(){const h=docHtml(DOC),t=(DOC.kind==='invoice'?'Invoice ':'Quotation ')+DOC.no;if(window.Android&&window.Android.print){window.Android.print(h,t);return}
+ const f=$('#docf');if(f&&f.contentWindow){f.contentWindow.focus();f.contentWindow.print();return}}
+function showQuoteDoc(id){const x=S.quotes.find(q=>q.id===id);if(!x)return;const st=x.status;
+ showDoc(docData('quote',x),`<button class="ghost" data-qedit="${esc(id)}">Edit</button>${st==='draft'?`<button class="ghost" data-qst="${esc(id)}:sent">Mark sent</button>`:''}${['draft','sent'].includes(st)?`<button class="ghost" data-qst="${esc(id)}:accepted">Accepted</button><button class="ghost" data-qst="${esc(id)}:declined">Declined</button>`:''}${x.jobId?`<button class="ghost" data-qinv="${esc(id)}">Invoice</button>`:`<button data-qjob="${esc(id)}">Make job</button>`}`)}
+async function showJobInvoice(jid){let j=S.jobs.find(x=>x.id===jid);if(!j)return;j=await ensureInvoice(j);showDoc(docData('invoice',j),`<button class="ghost" data-slip="${esc(j.id)}">Job slip</button>`)}
+
 function live(){const v=V[route()];if(v.live&&$('#live'))$('#live').innerHTML=v.live()}
 function render(full){const r=route(),v=V[r];
  $('#nav').innerHTML=NAV.map(([k,t])=>`<a href="#${k}" class="${k===r?'on':''}">${t}</a>`).join('');
@@ -591,7 +678,8 @@ function render(full){const r=route(),v=V[r];
  if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();if(r==='till')drawTill();}
  live()}
 $('#tape').innerHTML=Array.from({length:60},(_,i)=>`<span style="left:${i*50+3}px">${i}</span>`).join('');
-document.addEventListener('input',e=>{if(e.target.id==='trq'||e.target.id==='trf')live()});
+document.addEventListener('input',e=>{if(e.target.id==='trq'||e.target.id==='trf'||e.target.id==='qq')live();if(e.target.closest&&e.target.closest('form[data-f=quote]')){if(e.target.name==='qd'){const s=S.services.find(v=>v.name===e.target.value),p=e.target.closest('.qline').querySelector('[name=qp]');if(s&&!p.value)p.value=s.price||''}qDraw()}});
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('form[data-f=quote]'))qDraw()});
 addEventListener('hashchange',()=>{dirty=false;modal('');render(true);scrollTo(0,0)});
 if(!window.firebase||!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){note('Firebase is not set up yet — fill in firebase-config.js.');render(true)}
 else{
