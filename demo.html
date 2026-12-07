@@ -306,7 +306,9 @@ function bmlParse(t){const a=t.match(/(?:MVR|MRF|Rf|Rufiyaa)\.?\s*([\d,]+(?:\.\d
  return{amount:a?num(a[1].replace(/,/g,'')):0,ref:r?r[1]:'',sender:s?s[1].trim():'',job:j?'J-'+j[1].padStart(4,'0'):''}}
 function jobInText(no,t){const m=String(no||'').match(/^([A-Za-z]+)-?0*(\d+)([a-z]?)$/i);if(!m||!t)return false;return new RegExp('(^|[^A-Za-z0-9])'+m[1]+'\\s*-?\\s*0*'+m[2]+m[3]+'(?![0-9a-z])','i').test(t)}
 let bmlSug='';
-function bmlMatch(){const ai=acctFromText($('#bmltx').value);const p={amount:num($('#bmla').value),ref:$('#bmlr').value.trim(),sender:$('#bmls').value.trim(),job:bmlParse($('#bmltx').value).job,acct:ai};bmlP=p;
+function bmlMatch(){const ai=acctFromText($('#bmltx').value);const p={amount:num($('#bmla').value),ref:$('#bmlr').value.trim(),sender:$('#bmls').value.trim(),job:bmlParse($('#bmltx').value).job,acct:ai};
+ /* keep the link to the phone-app transfer while the amount still matches it */
+ const old=bmlP&&bmlP.tid&&S.transfers.find(t=>t.id===bmlP.tid);if(old&&Math.abs(num(old.amount)-p.amount)<.01)p.tid=old.id;bmlP=p;
  const words=p.sender.toLowerCase().split(/\s+/).filter(w=>w.length>2);
  const c=S.jobs.filter(j=>j.status!=='cancelled'&&bal(j)>0).map(j=>{let sc=0,why=[];
   if((p.job&&j.no===p.job)||jobInText(j.no,$('#bmltx').value)){sc+=100;why.push('job no. in remarks')}
@@ -420,7 +422,11 @@ H.job=async(f,el,showAfter)=>{if(!draft.items.length){note('Add at least one gar
  if(adv>0)await add('payments',{jobId:jid,cid,acctName:acctName(ai),amount:adv,meth:f.meth,ref:(f.ref||'').trim(),date:today(),ts:Date.now()});
  if(f.fab&&num(f.fabq)){const s=S.stock.find(x=>x.id===f.fab);if(s)await upd('stock',s.id,{qty:num(s.qty-num(f.fabq))})}
  draft={items:[]};dirty=false;note('Job '+job.no+' saved.');location.hash='#jobs';if(showAfter)setTimeout(()=>showSlip(jid),400)};
-async function bmlRecord(j,dd,why){const p=bmlP;if(!p)return;const a=num(Math.min(p.amount,bal(j))),ref=p.ref;await safe(async()=>{await upd('jobs',j.id,{...(dd>0?discUpd(j,dd,why):{}),paid:inc(a)});await add('payments',{jobId:j.id,cid:j.cid,acctName:p.acct>=0?acctName(p.acct):(j.acctName||acctName(j.acct||0)),amount:a,meth:'Transfer',ref,sender:p.sender,date:today(),ts:Date.now()});if(p.tid)await upd('transfers',p.tid,{status:'matched',jobId:j.id,jobNo:j.no});dirty=false;bmlP=null;modal('');render(true);note('BML transfer of '+rf(a)+(dd>0?' and discount of '+rf(dd):'')+' recorded for '+j.no+(ref?' (ref '+ref+')':'')+'.')})}
+/* Find the waiting phone-app transfer this money is, if the link was lost. */
+function bmlFindTransfer(p,j){const w=String(p.sender||'').toLowerCase().split(/[^a-z]+/).filter(x=>x.length>1);
+ const c=S.transfers.filter(t=>(t.status==='unmatched'||t.status==='check')&&Math.abs(num(t.amount)-p.amount)<.01&&(p.acct<0||t.acctName===acctName(p.acct)||!t.acctName)).map(t=>{let sc=0;if(p.ref&&t.ref&&t.ref.toUpperCase()===p.ref.toUpperCase())sc+=100;const ts=String(t.sender||'').toLowerCase();sc+=w.filter(x=>ts.includes(x)).length*10;if(t.suggestJobId===j.id)sc+=20;if(t.date===today())sc+=2;return{t,sc}}).sort((a,b)=>b.sc-a.sc);
+ return c.length===1?c[0].t:(c.length&&c[0].sc>(c[1]?c[1].sc:0)?c[0].t:null)}
+async function bmlRecord(j,dd,why){const p=bmlP;if(!p)return;if(!p.tid){const t=bmlFindTransfer(p,j);if(t)p.tid=t.id}const a=num(Math.min(p.amount,bal(j))),ref=p.ref;await safe(async()=>{await upd('jobs',j.id,{...(dd>0?discUpd(j,dd,why):{}),paid:inc(a)});await add('payments',{jobId:j.id,cid:j.cid,acctName:p.acct>=0?acctName(p.acct):(j.acctName||acctName(j.acct||0)),amount:a,meth:'Transfer',ref,sender:p.sender,date:today(),ts:Date.now()});if(p.tid)await upd('transfers',p.tid,{status:'matched',jobId:j.id,jobNo:j.no});dirty=false;bmlP=null;modal('');render(true);note('BML transfer of '+rf(a)+(dd>0?' and discount of '+rf(dd):'')+' recorded for '+j.no+(ref?' (ref '+ref+')':'')+'.')})}
 H.bmldisc=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job);if(!j||!bmlP)return;await bmlRecord(j,num(bal(j)-Math.min(bmlP.amount,bal(j))),f.dreason)};
 H.pay=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job),a=num(f.amount),d=num(f.disc);if(!j||(a<=0&&d<=0))return;
  if(d>bal(j)+.005){note('The discount is more than what is owed ('+rf(bal(j))+').');return}
