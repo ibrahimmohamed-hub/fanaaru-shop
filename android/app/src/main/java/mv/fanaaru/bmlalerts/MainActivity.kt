@@ -149,4 +149,10 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // If Android stopped the BML alert reader, ask it to start again whenever the app is opened.
+        if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)) BmlListener.rebind(this)
+    }
 }

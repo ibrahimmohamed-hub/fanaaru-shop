@@ -145,7 +145,7 @@ window.demoTransfer=()=>{const ref='BLAZ'+(10010+seq);
 const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
 const OWNERS=['fanaaruinvestment@gmail.com'];let ROLE='owner';
 const COLS=['customers','jobs','sales','expenses','stock','services','payments','transfers'];
-const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{}};
+const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{},devices:[]};
 const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[]};
 /* Business switch: -1 = both, 0 = first account (Fanaaru Tailors), 1 = second (Fanaaru Cushion) */
 let BIZ=-1;try{const q=new URLSearchParams(location.search).get('biz');if(q)BIZ=q==='cushion'?1:q==='tailors'?0:-1;else{const v=localStorage.getItem('ft-biz');if(v!==null)BIZ=+v}}catch(e){}
@@ -288,13 +288,15 @@ function trWhen(t){return t.ts?new Date(t.ts):new Date((t.date||today())+'T'+(t.
 const TRST={unmatched:['Waiting','due'],check:['Check','due'],matched:['Recorded','ok'],ignored:['Not a sale','mute'],duplicate:['Duplicate','mute']};
 V.transfers=()=>`<div class="card"><h2>Transfers received</h2><p class="mute">${ROLE==='staff'?'Money customers sent by BML transfer. You can show the customer their payment arrived; the owner records it on the job.':'Every BML transfer the phone app saw. Waiting ones are not on any job yet: tap Match to record them as payments.'}</p>
  <div class="row"><label>Search<input id="trq" placeholder="Name, amount, remarks, job no."></label><label>Show<select id="trf">${opts([['all','All'],['wait','Waiting to match'],['done','Recorded']],'all')}</select></label></div></div><div id="live"></div>`;
+function ago(t){if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
+function devLine(){if(ROLE!=='owner'||!(S.devices||[]).length)return '';return '<div class="card"><h3 style="margin:0 0 6px">BML alert reader</h3>'+S.devices.map(d=>{const off=d.reader===false;return `<p style="margin:2px 0">${off?'<span class="late">⚠ Stopped</span>':'✓ Running'} on <b>${esc(d.name||d.id)}</b> · last BML alert seen ${ago(d.lastBml)} · started ${ago(d.connected)}${d.build?' · app build '+d.build:''}</p>`}).join('')+'<p class="mute" style="margin:4px 0 0">If it says Stopped, or a payment came in and was not seen, open the app on that phone and check BML alerts setup.</p></div>'}
 V.transfers.live=()=>{const q=(($('#trq')||{}).value||'').toLowerCase().trim(),f=($('#trf')||{}).value||'all';
  let l=S.transfers.filter(t=>t.status!=='duplicate');
  if(f==='wait')l=l.filter(t=>t.status==='unmatched'||t.status==='check');if(f==='done')l=l.filter(t=>t.status==='matched');
  if(q)l=l.filter(t=>[t.sender,t.remarks,t.raw,t.ref,t.jobNo,t.suggestJobNo,String(t.amount)].join(' ').toLowerCase().includes(q));
- if(!l.length)return '<div class="card"><p class="empty">No transfers yet. They appear here a few seconds after a customer pays.</p></div>';
+ if(!l.length)return devLine()+'<div class="card"><p class="empty">No transfers yet. They appear here a few seconds after a customer pays.</p></div>';
  const days={};l.forEach(t=>{const k=(t.date||today());(days[k]=days[k]||[]).push(t)});
- return Object.keys(days).sort().reverse().map(k=>{const d=days[k],tot=d.filter(t=>t.status!=='ignored').reduce((a,t)=>a+num(t.amount),0);
+ return devLine()+Object.keys(days).sort().reverse().map(k=>{const d=days[k],tot=d.filter(t=>t.status!=='ignored').reduce((a,t)=>a+num(t.amount),0);
   return `<div class="card"><h3 style="margin:0 0 6px;display:flex;justify-content:space-between"><span>${k===today()?'Today':fdate(k)}</span><span>${rf(tot)} · ${d.length}</span></h3><table class="stack"><thead><tr><th>Time</th><th>Into</th><th>From</th><th>Remarks</th><th class="n">Amount</th><th>Status</th>${ROLE==='owner'?'<th></th>':''}</tr></thead><tbody>${d.map(t=>{const st=TRST[t.status]||[t.status,'mute'];const wait=t.status==='unmatched'||t.status==='check';
    return `<tr><td>${esc(t.time||'')}</td><td>${esc(t.acctName||'?')}</td><td>${esc(t.sender||'Unknown')}</td><td>${esc(t.remarks||t.ref||'')}</td><td class="n"><b>${rf(t.amount)}</b></td><td><span class="pill ${st[1]}">${st[0]}</span>${t.jobNo?' '+esc(t.jobNo):wait&&t.suggestJobNo?' <span class="mute">maybe '+esc(t.suggestJobNo)+'</span>':''}</td>${ROLE==='owner'?`<td>${wait?`<div class="acts"><button class="sm" data-tmatch="${esc(t.id)}">Match</button><button class="sm ghost" data-tignore="${esc(t.id)}">Not a sale</button></div>`:''}</td>`:''}</tr>`}).join('')}</tbody></table></div>`}).join('')};
 function bmlParse(t){const a=t.match(/(?:MVR|MRF|Rf|Rufiyaa)\.?\s*([\d,]+(?:\.\d{1,2})?)/i)||t.match(/([\d,]+\.\d{2})\s*(?:MVR|Rf)/i);
@@ -659,6 +661,7 @@ else{
   const go=()=>render();
   (ROLE==='staff'?['transfers']:COLS).forEach(c=>{const q=c==='transfers'?db.collection(c).orderBy('ts','desc').limit(200):db.collection(c);
    subs.push(q.onSnapshot(s=>{R[c]=s.docs.map(x=>({id:x.id,...x.data()}));refilter();if(!s.metadata.fromCache){clearTimeout(timer);if($('#note').textContent.startsWith('Can’t'))note('')}go()},e=>{clearTimeout(timer);note(e.code==='permission-denied'?'This account ('+u.email+') is not allowed to open the shop records.':'Records could not be loaded ('+e.code+').')}))});
+  if(ROLE==='owner')subs.push(db.collection('devices').onSnapshot(s=>{S.devices=s.docs.map(d=>({id:d.id,...d.data()}));go()},()=>{}));
   if(ROLE==='owner')subs.push(db.doc('config/roles').onSnapshot(s=>{S.roles=s.exists?{...s.data()}:{};go()},()=>{}));
   subs.push(db.doc('config/shop').onSnapshot(s=>{S.shop=s.exists?{...s.data()}:{};refilter();go()},()=>{}));
   render(true)});
