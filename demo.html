@@ -441,6 +441,8 @@ H.pay=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job),a=num(f.amount
 H.cust=async(f,el)=>{await add('customers',{name:f.name.trim(),phone:f.phone.trim(),addr:f.addr,biz:bizNew(),meas:{},ts:Date.now()});el.reset()};
 H.sale=async(f,el)=>{await add('sales',{biz:f.biz!=null?+f.biz:bizNew(),desc:f.desc,amount:num(f.amount),meth:f.meth,date:f.date||today(),ts:Date.now(),sid:f.sid,qty:num(f.qty)});if(f.sid&&num(f.qty)){const s=S.stock.find(x=>x.id===f.sid);if(s)await upd('stock',s.id,{qty:num(s.qty-num(f.qty))})}el.reset();el.date.value=today()};
 H.exp=async(f,el)=>{await add('expenses',{biz:f.biz!=null?+f.biz:bizNew(),cat:f.cat,amount:num(f.amount),meth:f.meth,date:f.date||today(),note:f.note,ts:Date.now()});el.reset();el.date.value=today()};
+H.tsell=async(f,el)=>{const s=S.stock.find(x=>x.id===el.dataset.id),p=num(f.price);if(!s||p<=0){note('Enter a selling price.');return}
+ const u={};if(f.keep)u.sell=p;if(f.both)u.kind='both';if(Object.keys(u).length)await upd('stock',s.id,u);modal('');tillAdd({...s,sell:p});if(f.both)note(s.name+' is now Used and sold.')};
 H.stock=async(f,el)=>{await add('stock',{biz:f.biz!=null?+f.biz:bizNew(),kind:f.kind||'use',sell:num(f.sell),name:f.name.trim(),unit:f.unit,qty:num(f.qty),cost:num(f.cost),alert:num(f.alert)});el.reset()};
 H.svc=async(f,el)=>{await add('services',{name:f.name.trim(),price:num(f.price),lead:num(f.lead),acct:+f.acct||0,meas:f.meas.split(',').map(s=>s.trim()).filter(Boolean)});el.reset()};
 H.shop=async f=>{const accounts=[0,1,2].map(i=>({name:(f['a'+i+'name']||'').trim(),no:(f['a'+i+'no']||'').trim(),link:/^https:\/\//.test((f['a'+i+'link']||'').trim())?f['a'+i+'link'].trim():''})).filter(a=>a.name);await setShop({name:f.name,phone:f.phone,addr:f.addr,tin:f.tin,foot:f.foot,gst:!!f.gst,accounts,autoRecord:!!f.autoRecord});
@@ -469,7 +471,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-clo
  if('close' in d&&(b.tagName==='BUTTON'||e.target===b)){modal('');return}
  if(d.biz!==undefined){setBiz(+d.biz);return}
  if(d.rcpt){const s=S.sales.find(x=>x.id===d.rcpt);if(s)showReceipt(s);return}
- if(d.tadd){const s=S.stock.find(x=>x.id===d.tadd);if(s)tillAdd(s);return}
+ if(d.tadd){const s=S.stock.find(x=>x.id===d.tadd);if(!s)return;if(canSell(s)&&num(s.sell)){tillAdd(s);return}
+  modal(`<form data-f="tsell" data-id="${esc(s.id)}"><h2>Sell ${esc(s.name)}</h2><p class="mute">${canSell(s)?'This item has no selling price yet.':'This item is a <b>consumable</b> (used in your work). You can still sell some of it.'} You have ${num(s.qty)} ${esc(s.unit)} in stock, costing ${rf(s.cost)} per ${esc(s.unit)}.</p>
+  <div class="row"><label>Selling price per ${esc(s.unit)} (Rf)<input name="price" type="number" step="0.01" min="0" required value="${num(s.sell)||''}"></label></div>
+  ${canSell(s)?'':`<label style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="both" value="1" checked style="width:auto;min-height:0;margin:0"> Change its type to <b>Both</b> (used in jobs and sold), so it always shows at the Till</label>`}
+  <label style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="keep" value="1" checked style="width:auto;min-height:0;margin:0"> Save this as its selling price</label>
+  <div class="acts" style="margin-top:12px"><button>Add to sale</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`);return}
  if(d.tq){const[i,k]=d.tq.split(':').map(Number);const l=cart.lines[i];if(l){l.qty=num(num(l.qty)+k);if(l.qty<=0)cart.lines.splice(i,1)}drawTill();return}
  if(d.trm!==undefined){cart.lines.splice(+d.trm,1);drawTill();return}
  if(d.tfull){const t=cartTotals();cart.pays={Cash:'',Transfer:'',Card:''};cart.pays[d.tfull]=String(t.total);drawTill();return}
@@ -621,14 +628,14 @@ const cartSub=()=>cart.lines.reduce((a,l)=>a+num(l.qty)*num(l.price),0);
 const cartTotals=()=>{const sub=num(cartSub()),disc=Math.min(num(cart.disc),sub),base=num(sub-disc),gst=gstOn()?num(base*0.08):0;return{sub,disc,gst,total:num(base+gst)}};
 function tillAdd(s){const l=cart.lines.find(x=>x.sid&&x.sid===s.id);if(l)l.qty=num(l.qty)+1;else cart.lines.push({sid:s.id,name:s.name,unit:s.unit,qty:1,price:num(s.sell)||num(s.cost)});drawTill()}
 V.till=()=>`<div class="two"><div class="card"><h2>Items</h2>
- <label>Search or scan barcode<input id="tq" autocomplete="off" placeholder="Type a name or scan, then Enter" value="${esc(cart.q)}"></label>
+ <label>Search or scan barcode<input id="tq" autocomplete="off" placeholder="Type a name or scan, then Enter" value="${esc(cart.q)}"></label><label style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="tall" ${cart.all?"checked":""} style="width:auto;min-height:0;margin:0"> Also show consumables</label>
  <div id="tgrid" style="display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:12px"></div>
  <details style="margin-top:12px"><summary class="mute">Add an item that isn't in stock</summary><div class="row" style="margin-top:8px"><label>Item<input id="tcn"></label><label>Price (Rf)<input id="tcp" type="number" step="0.01" min="0"></label><label>Qty<input id="tcq" type="number" step="1" min="1" value="1"></label></div><button type="button" class="ghost" id="tcadd">Add to sale</button></details>
  <p class="mute" style="margin-top:10px">Set selling prices and barcodes in Fabric &amp; stock → Edit.</p></div>
  <div class="card"><h2>Sale</h2><div id="tcart"></div></div></div>`;
 function drawTill(){const g=$('#tgrid'),c=$('#tcart');if(!g||!c)return;const q=(cart.q||'').toLowerCase().trim();
- const items=S.stock.filter(canSell).filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.code||'')===q).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60);
- g.innerHTML=items.length?items.map(s=>`<button type="button" class="ghost" data-tadd="${esc(s.id)}" style="text-align:left;min-height:64px;padding:10px"><b style="display:block">${esc(s.name)}</b><span class="mute">${num(s.sell)?rf(s.sell):'<span class="late">no price</span>'} · ${num(s.qty)} ${esc(s.unit)}</span></button>`).join(''):'<p class="empty">No items for selling match. In Fabric &amp; stock, set an item\'s type to <b>For selling</b> or <b>Both</b> to see it here.</p>';
+ const items=S.stock.filter(s=>cart.all||canSell(s)).filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.code||'')===q).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60);
+ g.innerHTML=items.length?items.map(s=>`<button type="button" class="ghost" data-tadd="${esc(s.id)}" style="text-align:left;min-height:64px;padding:10px"><b style="display:block">${esc(s.name)}</b>${canSell(s)?'':'<span class="pill">Consumable</span> '}<span class="mute">${num(s.sell)?rf(s.sell):'<span class="late">no price</span>'} · ${num(s.qty)} ${esc(s.unit)}</span></button>`).join(''):'<p class="empty">No items for selling match. In Fabric &amp; stock, set an item\'s type to <b>For selling</b> or <b>Both</b> to see it here.</p>';
  const t=cartTotals(),paid=num(Object.values(cart.pays).reduce((a,v)=>a+num(v),0)),cashIn=num(cart.pays.Cash),other=num(paid-cashIn),change=num(Math.max(0,paid-t.total)),short=num(Math.max(0,t.total-paid));
  c.innerHTML=cart.lines.length?`<table><tbody>${cart.lines.map((l,i)=>`<tr><td><b>${esc(l.name)}</b><div class="acts" style="margin-top:4px"><button type="button" class="sm ghost" data-tq="${i}:-1" aria-label="One less">−</button><input type="number" step="0.01" min="0" data-tl="${i}:qty" value="${num(l.qty)}" style="width:70px;min-height:36px;margin:0"><button type="button" class="sm ghost" data-tq="${i}:1" aria-label="One more">+</button><span class="mute">× </span><input type="number" step="0.01" min="0" data-tl="${i}:price" value="${num(l.price)}" style="width:90px;min-height:36px;margin:0"></div></td><td class="n">${rf(num(l.qty)*num(l.price))}<div><button type="button" class="sm del" data-trm="${i}">Remove</button></div></td></tr>`).join('')}</tbody></table>
  <div class="row" style="margin-top:10px"><label>Discount (Rf)<input type="number" step="0.01" min="0" data-tf="disc" value="${num(cart.disc)||''}"></label><label>Customer (optional)<select data-tf="cid"><option value="">Walk-in</option>${opts(R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]),cart.cid)}</select></label></div>
@@ -764,7 +771,7 @@ function render(full){const r=route(),v=V[r];
  live()}
 $('#tape').innerHTML=Array.from({length:60},(_,i)=>`<span style="left:${i*50+3}px">${i}</span>`).join('');
 document.addEventListener('input',e=>{if(e.target.id==='trq'||e.target.id==='trf'||e.target.id==='qq')live();if(e.target.closest&&e.target.closest('form[data-f=quote]')){if(e.target.name==='qd'){const s=S.services.find(v=>v.name===e.target.value),p=e.target.closest('.qline').querySelector('[name=qp]');if(s&&!p.value)p.value=s.price||''}qDraw()}});
-document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('form[data-f=quote]'))qDraw();if(e.target.id==='skf')live()});
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('form[data-f=quote]'))qDraw();if(e.target.id==='skf')live();if(e.target.id==='tall'){cart.all=e.target.checked;drawTill()}});
 addEventListener('hashchange',()=>{dirty=false;modal('');render(true);scrollTo(0,0)});
 if(!window.firebase||!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){note('Firebase is not set up yet — fill in firebase-config.js.');render(true)}
 else{
