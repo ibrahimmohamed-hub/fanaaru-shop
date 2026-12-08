@@ -95,7 +95,7 @@ function bizOf(c,x){if(c==='jobs'||c==='services'||c==='quotes')return x.acct||0
 /* A customer belongs to every department they have a job or sale in (or were added under). */
 function custBiz(){const m={};const put=(id,b)=>{if(id&&b>=0)(m[id]=m[id]||new Set()).add(b)};
  (R.customers||[]).forEach(c=>{if(c.biz!=null)put(c.id,+c.biz)});(R.jobs||[]).forEach(j=>put(j.cid,j.acct||0));(R.sales||[]).forEach(s=>put(s.cid,s.biz||0));return m}
-function refilter(){const cb=BIZ<0?null:custBiz();for(const c in R)S[c]=BIZ<0?R[c]:c==='customers'?R[c].filter(x=>!cb[x.id]||cb[x.id].has(BIZ)):R[c].filter(x=>{const b=bizOf(c,x);return b<0||b===BIZ})}
+function refilter(){const cb=BIZ<0?null:custBiz();for(const c in R)S[c]=BIZ<0?R[c]:c==='customers'?R[c].filter(x=>!cb[x.id]||cb[x.id].has(BIZ)):R[c].filter(x=>{const b=bizOf(c,x);return b<0||b===BIZ});if(S.stock)S.stock=S.stock.filter(x=>!x.mergedInto)}
 function setBiz(i){BIZ=i;try{localStorage.setItem('ft-biz',String(i))}catch(e){}refilter();dirty=false;render(true)}
 const bizNew=()=>BIZ<0?0:BIZ;
 const bizField=()=>BIZ<0&&ACCTS().length>1?`<label>Business<select name="biz">${opts(ACCTS().map((a,i)=>[String(i),a.name]))}</select></label>`:'';
@@ -503,7 +503,7 @@ Return every purchased line. Rules:
 - amount is the line total in MVR. If the invoice adds GST/tax or a discount, spread it over the lines in proportion so the line amounts add up exactly to total.
 - date as YYYY-MM-DD. paidBy from the invoice (cash, transfer/BML, card) or Unknown.
 - Do not invent lines. If a value is unreadable, make your best reading.`}
-function matchStock(n,b){const norm=s=>String(s||'').toLowerCase().replace(/\s*\((m|yard|pcs|roll|box|sheet|kg|set|cone)\)\s*$/,'').replace(/[^a-z0-9]+/g,' ').trim();const k=norm(n);if(!k)return'';const it=R.stock.filter(s=>(s.biz||0)===b);return(it.find(s=>norm(s.name)===k)||{}).id||''}
+function matchStock(n,b){b=b||0;const norm=s=>String(s||'').toLowerCase().replace(/\s*\((m|yard|pcs|roll|box|sheet|kg|set|cone)\)\s*$/,'').replace(/[^a-z0-9]+/g,' ').trim();const k=norm(n);if(!k)return'';const it=R.stock.filter(s=>(s.biz||0)===b&&!s.mergedInto);return(it.find(s=>norm(s.name)===k)||{}).id||''}
 async function fileToPart(file){
  if(file.type==='application/pdf'){if(file.size>7e6)throw new Error('That PDF is over 7 MB. Take a photo of the invoice instead.');const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(file)});return{mime:'application/pdf',data,preview:''}}
  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open that picture.'));i.src=URL.createObjectURL(file)});
