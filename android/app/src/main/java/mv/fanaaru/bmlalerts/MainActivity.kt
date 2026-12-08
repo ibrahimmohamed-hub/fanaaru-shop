@@ -27,6 +27,8 @@ import android.print.PrintManager
 class MainActivity : Activity() {
     companion object {
         const val PORTAL = "https://ibrahimmohamed-hub.github.io/fanaaru-shop/"
+        /** Always fetch the newest portal: a new query string skips GitHub's 10-minute cache. */
+        fun fresh(hash: String = "") = PORTAL + "?t=" + System.currentTimeMillis() + hash
         private val OWN_HOSTS = listOf("ibrahimmohamed-hub.github.io", "fanaaru-shop.firebaseapp.com")
     }
 
@@ -78,7 +80,7 @@ class MainActivity : Activity() {
         }
         setContentView(web)
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else web.loadUrl(PORTAL + (intent.getStringExtra("hash") ?: ""))
+        else web.loadUrl(fresh(intent.getStringExtra("hash") ?: ""))
         Updater.check(this, intent.getBooleanExtra("update", false))
     }
 
@@ -100,7 +102,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra("hash")?.let { web.loadUrl(PORTAL + it) }
+        intent.getStringExtra("hash")?.let { web.loadUrl(fresh(it)) }
         if (intent.getBooleanExtra("update", false)) Updater.check(this, true)
     }
 
@@ -125,7 +127,7 @@ class MainActivity : Activity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             1 -> startActivity(Intent(this, AlertsActivity::class.java))
-            2 -> web.reload()
+            2 -> { web.clearCache(true); web.loadUrl(fresh(Uri.parse(web.url ?: PORTAL).fragment?.let { "#$it" } ?: "")) }
             4 -> Updater.check(this, true)
             3 -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url ?: PORTAL))) } catch (_: Exception) { }
             else -> return super.onOptionsItemSelected(item)
