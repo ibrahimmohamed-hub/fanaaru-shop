@@ -645,6 +645,13 @@ function saleDocData(s){const A=ACCTS()[s.biz||0]||{},c=s.cid?cust(s.cid):{};con
  pays:(s.pays&&s.pays.length?s.pays:[{meth:s.meth,amount:s.amount}]).map(p=>({date:s.date,meth:p.meth,ref:p.ref||'',amount:num(p.amount)}))}}
 async function showSaleInvoice(id){let s=S.sales.find(x=>x.id===id);if(!s)return;if(!s.invNo){const n=num(S.shop.nextInv)||1;await setShop({nextInv:n+1});const u={invNo:'INV-'+String(n).padStart(4,'0'),invDate:s.date||today(),invTs:Date.now()};await upd('sales',s.id,u);s={...s,...u}}
  showDoc(saleDocData(s),'')}
+/* round red rubber-stamp style PAID mark with the shop name */
+function paidStamp(name,date){const R='#c0262d',n=esc(String(name||'Fanaaru').toUpperCase());
+ return `<svg width="150" height="150" viewBox="0 0 100 100" style="transform:rotate(-12deg);opacity:.88" aria-label="Paid"><defs><path id="pst" d="M16 50 A34 34 0 0 1 84 50"/><path id="psb" d="M13 50 A37 37 0 0 0 87 50"/></defs>
+ <circle cx="50" cy="50" r="46" fill="none" stroke="${R}" stroke-width="2.6"/><circle cx="50" cy="50" r="41.5" fill="none" stroke="${R}" stroke-width="1"/><circle cx="50" cy="50" r="27" fill="none" stroke="${R}" stroke-width="1"/>
+ <g fill="${R}" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle"><text font-size="6.4" letter-spacing="1"><textPath href="#pst" startOffset="50%">${n}</textPath></text><text font-size="5.6" letter-spacing="1.4"><textPath href="#psb" startOffset="50%">KULHUDHUFFUSHI</textPath></text>
+ <text x="50" y="52" font-size="15" letter-spacing="1.5">PAID</text><text x="50" y="62" font-size="5.6" font-weight="400">${esc(date?new Date(date+"T00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"")}</text></g>
+ <path d="M24 56 H76" stroke="${R}" stroke-width="0" /><circle cx="14.5" cy="50" r="1.3" fill="${R}"/><circle cx="85.5" cy="50" r="1.3" fill="${R}"/><path d="M28 40 H72 M28 66 H72" stroke="${R}" stroke-width="1"/></svg>`}
 function docHtml(d){const C=BRAND[d.acct]||BRAND[0],inv=d.kind==='invoice',full=inv&&d.total>0&&d.paid>=d.total-.005,title=inv?(d.gst>0?'TAX INVOICE':'INVOICE'):'QUOTATION',r=v=>num(v).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title+' '+d.no)}</title><style>
  @page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:13px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d1520;margin:0;padding:18px}
@@ -656,13 +663,13 @@ function docHtml(d){const C=BRAND[d.acct]||BRAND[0],inv=d.kind==='invoice',full=
  .pay{margin-top:18px;padding:10px 12px;background:#f6efe2;border-left:3px solid #c9a24a;border-radius:0}.foot{margin-top:24px;text-align:center;color:#6b5f6e;font-size:12px}
  </style></head><body>
  <div class="top"><div class="brand">${LOGO[d.acct]||LOGO[0]}<div><div class="co">${esc(d.from)}</div><div class="mute">${esc(d.addr)}${d.phone?' · Tel '+esc(d.phone):''}${d.tin?'<br>TIN '+esc(d.tin):''}</div></div></div>
- <div><div class="t">${title}</div><div class="meta"><b>${esc(d.no)}</b><br>Date: ${esc(fdate(d.date))}${d.until&&!full?`<br>${inv?'Due':'Valid until'}: ${esc(fdate(d.until))}`:''}${full?'<br><b style="color:#1f7a3a">PAID</b>':''}</div></div></div>
+ <div><div class="t">${title}</div><div class="meta"><b>${esc(d.no)}</b><br>Date: ${esc(fdate(d.date))}${d.until&&!full?`<br>${inv?'Due':'Valid until'}: ${esc(fdate(d.until))}`:''}${full?'<br><b style="color:#c0262d;letter-spacing:.1em">PAID</b>':''}</div></div></div>
  <div class="two"><div class="box"><h4>${inv?'Bill to':'Prepared for'}</h4><b>${esc(d.to)}</b>${d.toPhone?'<br>'+esc(d.toPhone):''}${d.toAddr?'<br>'+esc(d.toAddr):''}</div>${d.ref?`<div class="box" style="text-align:right"><h4>Reference</h4>${esc(d.ref)}</div>`:''}</div>
  <table><thead><tr><th style="width:28px">#</th><th>Description</th><th class="n">Qty</th><th class="n">Unit price</th><th class="n">Amount (MVR)</th></tr></thead><tbody>
  ${d.items.map((i,k)=>`<tr><td>${k+1}</td><td>${esc(i.service)}${i.note?`<div class="mute">${esc(i.note)}</div>`:''}</td><td class="n">${esc(i.qty)}</td><td class="n">${r(i.price)}</td><td class="n">${r(num(i.qty)*num(i.price))}</td></tr>`).join('')}</tbody></table>
  <table class="tot"><tbody><tr><td>Subtotal</td><td class="n">${r(d.sub)}</td></tr>${d.disc?`<tr><td>Discount</td><td class="n">−${r(d.disc)}</td></tr>`:''}${d.gst?`<tr><td>GST 8%</td><td class="n">${r(d.gst)}</td></tr>`:''}
  <tr class="grand"><td>Total (MVR)</td><td class="n">${r(d.total)}</td></tr>${inv?`<tr><td>Paid</td><td class="n">${r(d.paid)}</td></tr>${full?`<tr><td><b style="color:#1f7a3a">Balance</b></td><td class="n"><b style="color:#1f7a3a">0.00 · Paid in full</b></td></tr>`:`<tr class="due"><td>Balance due</td><td class="n">${r(Math.max(d.total-d.paid,0))}</td></tr>`}`:''}</tbody></table>
- ${full?'<div><span class="stamp">PAID</span></div>':''}
+ ${full?`<div style="margin:4px 0 0 10px">${paidStamp(d.from,d.pays&&d.pays.length?d.pays[d.pays.length-1].date:d.date)}</div>`:''}
  ${inv&&(d.pays||[]).length?`<h4 style="margin:18px 0 0;font-size:11px;letter-spacing:.08em;color:#6b5f6e;text-transform:uppercase">Payments received</h4><table class="pt"><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="n">Amount (MVR)</th></tr></thead><tbody>${d.pays.map(p=>`<tr><td>${esc(fdate(p.date))}</td><td>${esc(p.meth||'')}</td><td>${esc(p.ref||'')}</td><td class="n">${r(p.amount)}</td></tr>`).join('')}</tbody></table>`:''}
  ${d.notes?`<div class="pay"><b>Notes</b><br>${esc(d.notes).replace(/\n/g,'<br>')}</div>`:''}
  ${full?`<div class="pay"><b>Thank you for your payment.</b> This invoice has been paid in full.</div>`:''}${d.acctNo&&!full?`<div class="pay"><b>Payment by bank transfer</b><br>BML account: <b>${esc(d.acctNo)}</b> · ${esc(d.from)}<br>Please write <b>${esc(d.no)}</b> in the remarks.</div>`:''}
