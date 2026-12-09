@@ -49,6 +49,11 @@ object Recorder {
                 ?.map { (it["name"] as? String ?: "") to (it["no"] as? String ?: "") } ?: emptyList()
             val ai = Parser.account(raw, accts.map { it.second })
             val acctName = if (ai >= 0) accts[ai].first else ""
+            // Only the shop's own accounts: skip money that went into any other account (e.g. a personal one).
+            val hasAcctNo = Regex("""[\dXx*•]{6,}""").containsMatchIn(raw)
+            if (ai < 0 && accts.any { it.second.filter { ch -> ch.isDigit() }.length >= 4 } && (hasAcctNo || shop.getBoolean("shopOnlyStrict") == true)) {
+                Store.log(c, "Skipped (not a shop account): ${raw.take(80)}"); return true
+            }
             val autoRecord = shop.getBoolean("autoRecord") == true
             val remarks = Regex("(?:remarks?|purpose|narration|description)\\s*[:\\-]?\\s*(.+)$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
                 .find(raw)?.groupValues?.get(1)?.trim() ?: ""
