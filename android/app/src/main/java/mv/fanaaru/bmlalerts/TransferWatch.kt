@@ -71,7 +71,7 @@ class TransferWatch : Service() {
                     if (ts <= lastSeen(this)) continue
                     setLastSeen(this, ts)
                     val st = d.getString("status") ?: ""
-                    if (st == "duplicate") continue
+                    if (st == "duplicate" || st == "personal") continue
                     val amount = (d.get("amount") as? Number)?.toDouble() ?: 0.0
                     val acct = d.getString("acctName") ?: ""
                     val parts = listOf(
