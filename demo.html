@@ -218,7 +218,7 @@ V.dashboard=()=>{const t=today(),m=t.slice(0,7);
 
 function jobTable(list,full){if(!list.length)return'';const t=today();
  return `<div class="scroll"><table class="stack"><thead><tr><th>Job</th><th>Customer</th><th>Items</th><th>Promised</th><th>Status</th><th class="n">Total</th><th class="n">Balance</th><th></th></tr></thead><tbody>${list.map(j=>`<tr>
- <td><b>${esc(j.no)}</b>${ROLE==='owner'&&findDups(j).length?`<div><span class="pill" style="background:#fde7c2;color:#7a4b00">same as ${esc(findDups(j).map(x=>x.no).join(', '))}</span></div>`:''}</td><td>${esc(j.custName)}<div class="mute">${esc(j.phone)}</div></td><td>${esc((j.items||[]).map(i=>qtyX(i)+i.service).join(', '))}</td>
+ <td><b>${esc(j.no)}</b>${ROLE==='owner'&&findDups(j).length?`<div><span class="pill" style="background:#fde7c2;color:#7a4b00">same as ${esc(findDups(j).map(x=>x.no).join(', '))}</span></div>`:''}</td><td>${esc(j.custName)}<div class="mute">${esc(j.phone)}</div>${j.student?`<div>Student: <b>${esc(j.student)}</b></div>`:''}${ROLE==='owner'?`<button class="sm ghost" style="padding:0 6px;font-size:12px" data-jstud="${esc(j.id)}">${j.student?'Edit student':'+ Student name'}</button>`:''}</td><td>${esc((j.items||[]).map(i=>qtyX(i)+i.service).join(', '))}</td>
  <td class="${open(j)&&j.promised&&j.promised<t&&j.status!=='ready'?'late':''}">${fdate(j.promised)}</td>
  <td>${full?`<select data-status="${esc(j.id)}" aria-label="Status">${opts(STAT,j.status)}</select>`:`<span class="pill p-${esc(j.status)}">${esc((STAT.find(s=>s[0]===j.status)||[,''])[1])}</span>`}</td>
  <td class="n">${rf(j.total)}</td><td class="n ${bal(j)>0?'late':''}">${rf(bal(j))}</td>
@@ -242,7 +242,7 @@ V['new-job']=()=>{const c=R.customers.slice().sort((a,b)=>(a.name||'').localeCom
  <div class="row"><label>Fabric from stock (optional)<select name="fab"><option value="">None</option>${opts(S.stock.filter(canUse).map(s=>[s.id,s.name+' ('+num(s.qty)+' '+s.unit+')']))}</select></label><label>Fabric used<input name="fabq" type="number" step="0.01" min="0"></label>
  <label>Promised date<input name="promised" type="date" id="jpd"></label><label>Discount (Rf)<input name="discount" type="number" step="0.01" min="0" value="0"></label></div>
  <div class="row"><label>Advance now (Rf)<input name="adv" type="number" step="0.01" min="0" value="0"></label><label>Paid into<select name="acct" id="jacct">${opts(ACCTS().map((a,i)=>[String(i),a.name]),String(bizNew()))}</select></label><label>Payment method<select name="meth">${opts(METH.map(m=>[m,m]))}</select></label><label>Transfer reference<input name="ref" placeholder="BML ref no."></label></div><div class="row" id="jtxw"><label>BML transfer received (optional)<select name="jtid"><option value="">Not linked</option>${opts(R.transfers.filter(t=>t.status==='unmatched'||t.status==='check').map(t=>[t.id,rf(t.amount)+' from '+(t.sender||'?')+' · '+(t.date||'')+' '+(t.time||'')]))}</select></label></div>
- <div class="row"><label>Note on slip<textarea name="slipNote"></textarea></label><label>Internal note<textarea name="inote"></textarea></label></div>
+ <label>Student name (optional)<input name="student" placeholder="If the order is for a child"></label><div class="row"><label>Note on slip<textarea name="slipNote"></textarea></label><label>Internal note<textarea name="inote"></textarea></label></div>
  <p id="jtot" class="mute"></p>
  <div class="acts"><button>Save job</button><button type="button" class="ghost" data-save-slip>Save & show slip</button></div></form>`};
 
@@ -266,7 +266,7 @@ V.jobs=()=>{const q=(sessionStorageGet('jq')||''),st=sessionStorageGet('js')||'o
  return `<div class="card"><div class="row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))"><label>Search name, phone, job no. or school<input id="fq" value="${esc(q)}"></label><label>Show<select id="fs">${opts([['open','Open jobs'],['due','Due today'],['over','Overdue'],...STAT,['all','All']],st)}</select></label></div><div id="live"></div></div>`};
 V.jobs.live=()=>{const q=($('#fq')?.value||'').toLowerCase(),st=$('#fs')?.value||'open',t=today();
  let l=S.jobs.filter(j=>st==='all'||(st==='open'?open(j):st==='due'?open(j)&&j.promised===t:st==='over'?open(j)&&j.promised<t&&j.status!=='ready':j.status===st));
- if(q)l=l.filter(j=>[j.no,j.custName,j.phone,j.slipNote].join(' ').toLowerCase().includes(q));
+ if(q)l=l.filter(j=>[j.no,j.custName,j.phone,j.slipNote,j.student].join(' ').toLowerCase().includes(q));
  l.sort((a,b)=>(a.promised||'').localeCompare(b.promised||''));const rm=(S.removedJobs||[]).filter(j=>!q||[j.no,j.custName,j.phone].join(' ').toLowerCase().includes(q));
  return (jobTable(l,true)||'<p class="empty">No jobs match.</p>')+(ROLE==='owner'&&rm.length?`<details style="margin-top:12px"><summary class="mute">Removed jobs (${rm.length})</summary><table class="stack"><tbody>${rm.map(j=>`<tr style="opacity:.65"><td><s>${esc(j.no)}</s> · ${esc(j.custName)}<div class="mute">${esc(j.removedReason||'')} · ${fdate(j.removedDate||'')}</div></td><td class="n"><s>${rf(j.total)}</s></td><td><button class="sm ghost" data-jrestore="${esc(j.id)}">Restore</button></td></tr>`).join('')}</tbody></table></details>`:'')};
 function findDups(j){const k=x=>[x.cid,(x.items||[]).map(i=>i.service+i.qty+JSON.stringify(Object.values(i.meas||{}).map(v=>String(v).replace(/\s/g,'')).filter(Boolean))).join('|'),x.total].join('#');return S.jobs.filter(x=>x.id!==j.id&&k(x)===k(j))}
@@ -396,7 +396,7 @@ V['shop-setup']=()=>{const s=S.shop;return `<form class="card" data-f="shop"><h2
 
 /* ---------- slips & modals ---------- */
 function slipText(j){const s=S.shop,L=[];L.push(((ACCTS()[j.acct||0]||{}).name||s.name||'Fanaaru Tailors').toUpperCase());if(s.addr)L.push(s.addr);if(s.phone)L.push('Tel '+s.phone);if(s.tin)L.push('TIN '+s.tin);L.push('------------------------------');
- L.push('Job '+j.no+'   '+fdate(j.date));L.push('Customer: '+j.custName+(j.phone?' ('+j.phone+')':''));L.push('Ready by: '+fdate(j.promised));L.push('------------------------------');
+ L.push('Job '+j.no+'   '+fdate(j.date));L.push('Customer: '+j.custName+(j.phone?' ('+j.phone+')':''));if(j.student)L.push('Student: '+j.student);L.push('Ready by: '+fdate(j.promised));L.push('------------------------------');
  (j.items||[]).forEach(i=>{L.push((i.qunit&&i.qunit!=='pcs'?qtyTxt(i)+' '+i.service+' @ '+rf(i.price)+'/'+i.qunit:i.qty+' x '+i.service)+'  '+rf(i.qty*i.price));const m=Object.entries(i.meas||{}).filter(e=>e[1]).map(e=>'  '+e[0]+': '+e[1]+i.unit);L.push(...m);if(i.note)L.push('  Note: '+i.note)});
  L.push('------------------------------');if(j.discount)L.push('Price: '+rf(jobSub(j)));if(j.discount)L.push('Discount: -'+rf(j.discount));if(j.gst)L.push('GST 8%: '+rf(j.gst));L.push('TOTAL: '+rf(j.total));L.push('Paid: '+rf(j.paid));L.push('BALANCE: '+rf(bal(j)));
  const ac=ACCTS()[j.acct||0]||ACCTS()[0]||{};if(bal(j)>0&&ac.no){L.push('','Pay by BML transfer to '+ac.name+':',ac.no,'Write "'+j.no+'" in the remarks.');if(ac.link)L.push('Or pay online: '+ac.link)}
@@ -445,7 +445,7 @@ H.job=async(f,el,showAfter)=>{if(!draft.items.length){note('Add at least one gar
  const meas={...(c.meas||{})};draft.items.forEach(i=>{if(i.sid!=='custom')meas[i.sid]=i.meas});await upd('customers',cid,{meas});
  const n=(num(S.shop.next)||S.jobs.length+1);await setShop({next:n+1});
  const adv=num(f.adv);
- const ai=+f.acct||0;const job={no:'J-'+String(n).padStart(4,'0'),acct:ai,acctName:acctName(ai),cid,custName:name,phone,items:draft.items,discount:t.disc,gst:t.gst,total:t.total,paid:adv,status:'pending',promised:f.promised,date:today(),ts:Date.now(),slipNote:f.slipNote,inote:f.inote,fab:f.fab,fabq:num(f.fabq)};
+ const ai=+f.acct||0;const job={no:'J-'+String(n).padStart(4,'0'),acct:ai,acctName:acctName(ai),cid,custName:name,phone,items:draft.items,discount:t.disc,gst:t.gst,total:t.total,paid:adv,status:'pending',promised:f.promised,date:today(),ts:Date.now(),slipNote:f.slipNote,student:(f.student||'').trim(),inote:f.inote,fab:f.fab,fabq:num(f.fabq)};
  const jid=await add('jobs',job);
  const jt=f.meth==='Transfer'&&f.jtid?R.transfers.find(x=>x.id===f.jtid):null;
  if(adv>0)await add('payments',{jobId:jid,cid,acctName:acctName(ai),amount:adv,meth:f.meth,ref:(f.ref||'').trim()||(jt&&jt.ref)||'',date:today(),ts:Date.now(),...(jt?{tid:jt.id,sender:jt.sender||''}:{})});
@@ -458,6 +458,7 @@ function bmlFindTransfer(p,j){const w=String(p.sender||'').toLowerCase().split(/
  const c=S.transfers.filter(t=>(t.status==='unmatched'||t.status==='check')&&Math.abs(num(t.amount)-p.amount)<.01&&(p.acct<0||t.acctName===acctName(p.acct)||!t.acctName)).map(t=>{let sc=0;if(p.ref&&t.ref&&t.ref.toUpperCase()===p.ref.toUpperCase())sc+=100;const ts=String(t.sender||'').toLowerCase();sc+=w.filter(x=>ts.includes(x)).length*10;if(t.suggestJobId===j.id)sc+=20;if(t.date===today())sc+=2;return{t,sc}}).sort((a,b)=>b.sc-a.sc);
  return c.length===1?c[0].t:(c.length&&c[0].sc>(c[1]?c[1].sc:0)?c[0].t:null)}
 async function bmlRecord(j,dd,why){const p=bmlP;if(!p)return;if(!p.tid){const t=bmlFindTransfer(p,j);if(t)p.tid=t.id}const a=num(Math.min(p.amount,bal(j))),ref=p.ref;await safe(async()=>{await upd('jobs',j.id,{...(dd>0?discUpd(j,dd,why):{}),paid:inc(a)});const cross=p.acct>=0&&p.acct!==(j.acct||0);await add('payments',{jobId:j.id,cid:j.cid,acctName:p.acct>=0?acctName(p.acct):(j.acctName||acctName(j.acct||0)),amount:a,meth:'Transfer',ref,sender:p.sender,date:today(),ts:Date.now(),...(cross?{crossDept:true,receivedIn:acctName(p.acct),forDept:acctName(j.acct||0)}:{})});if(p.tid)await upd('transfers',p.tid,{status:'matched',jobId:j.id,jobNo:j.no,dept:j.acct||0});dirty=false;bmlP=null;modal('');render(true);note('BML transfer of '+rf(a)+(dd>0?' and discount of '+rf(dd):'')+' recorded for '+j.no+(ref?' (ref '+ref+')':'')+'.')})}
+H.jstud=async(f,el)=>{await upd('jobs',el.dataset.job,{student:(f.student||'').trim()});modal('');note('Student name saved.')};
 H.bmldisc=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job);if(!j||!bmlP)return;await bmlRecord(j,num(bal(j)-Math.min(bmlP.amount,bal(j))),f.dreason)};
 H.pay=async(f,el)=>{const j=S.jobs.find(x=>x.id===el.dataset.job),a=num(f.amount),d=num(f.disc);if(!j||(a<=0&&d<=0))return;
  if(d>bal(j)+.005){note('The discount is more than what is owed ('+rf(bal(j))+').');return}
@@ -526,6 +527,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-clo
  if(b.id==='bmlgo')bmlMatch();
  if(d.tmatch&&route()!=='bml'){const id=d.tmatch;location.hash='#bml';setTimeout(()=>{const b=document.querySelector('[data-tmatch="'+id+'"]');if(b)b.click()},60);return}
  if(d.tmatch){const t=S.transfers.find(x=>x.id===d.tmatch);if(t){$('#bmltx').value=t.raw||'';$('#bmla').value=t.amount||'';$('#bmlr').value=t.ref||'';$('#bmls').value=t.sender||'';dirty=true;bmlSug=t.suggestJobId||'';bmlMatch();bmlP.tid=t.id;$('#bmltx').scrollIntoView({behavior:'smooth',block:'center'})}}
+ if(d.jstud){const j=S.jobs.find(x=>x.id===d.jstud);if(j)modal(`<form data-f="jstud" data-job="${esc(j.id)}"><h2>Student name · ${esc(j.no)}</h2><p class="mute">${esc(j.custName)} · ${esc(j.phone||'')}</p><label>Student name<input name="student" value="${esc(j.student||'')}" autofocus></label><div class="acts"><button>Save</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`)}
  if(d.tignore)safe(()=>upd('transfers',d.tignore,{status:'ignored'}));
  if(d.trefdone){const t=S.transfers.find(x=>x.id===d.trefdone);if(t&&confirm('Mark '+rf(t.refund.amount)+' as given back to '+(t.sender||'the customer')+'?'))safe(()=>upd('transfers',t.id,{'refund.done':true,'refund.doneOn':today()}))}
  if(d.bmlpay&&bmlP){const j=S.jobs.find(x=>x.id===d.bmlpay);if(j){const a=num(Math.min(bmlP.amount,bal(j)));
