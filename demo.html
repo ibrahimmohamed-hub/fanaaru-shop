@@ -142,7 +142,7 @@ window.demoTransfer=()=>{const ref='BLAZ'+(10010+seq);
 <div id="modal"></div>
 <script>
 {
-const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['quotes','Quotes & invoices'],['estimate','Sofa estimate'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['assets','Equipment'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
+const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['quotes','Quotes & invoices'],['estimate','Sofa estimate'],['costing','Sofa & headboard costing'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['assets','Equipment'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
 const OWNERS=['fanaaruinvestment@gmail.com'];let ROLE='owner';
 const COLS=['customers','jobs','quotes','assets','sales','expenses','stock','services','payments','transfers','audit'];
 const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{},devices:[],quotes:[],assets:[],audit:[],voided:[],voidedPays:[]};
@@ -975,13 +975,129 @@ H.est=async(f,el)=>{const c=estCalc(el);if(!c.rows.length){note('Enter at least 
  const qid=await add('quotes',{no:'Q-'+String(n).padStart(4,'0'),status:'draft',ts:Date.now(),acct:1,cid:cu?cu.id:'',custName:cu?cu.name:f.cname.trim(),phone:cu?cu.phone||'':'',addr:'',items,discount:0,gst,total:num(sub+gst),date:today(),valid:addDays(today(),14),
   notes:(f.desc||'Sofa reupholstery')+'. Cushions: '+c.rows.map(r=>r.n+' × '+r.l+'×'+r.w+'×'+r.t+' in ('+r.name+')').join(', ')+'.',est:{rows:c.rows,covLen:c.covLen,sqft:c.sqft,psf:c.bySq?c.psf:0,sheets:c.sheets,matCost:c.mat}});
  note('Quotation made.');location.hash='#quotes';setTimeout(()=>showQuoteDoc(qid),400)};
+/* ---------- sofa and headboard costing (rexine laid out on the roll) ---------- */
+const COST_DEF={mode:'sofa',roll:60,rot:true,cut:5,seam:0.5,wrap:3,board:12,rax:350,raxU:'sqm',spg:45,spT:2,bdP:45,btn:5,margin:0,
+ rows:[{name:'Seat cushion',n:3,l:22,w:22,t:4,k:'full',z:50,st:0,g:0,tl:100},{name:'Back cushion',n:3,l:22,w:18,t:3,k:'board',z:0,st:30,g:50,tl:100}],
+ hb:{w:60,h:16,t:3,n:1,style:'diamond',r:2,gap:8,count:'',tx:'',ty:'',labB:10,lab:300,st:30,g:50}};
+const IN_M=0.0254;
+// Lay rectangular panels on a roll W inches wide. Each panel {w,h,label}: w across the roll, h along it.
+// Rows (shelves) across the roll, biggest first; each panel tried both ways when rot is true.
+function rollPack(panels,W,rot){const items=[],split=[];
+ panels.forEach(p=>{let a=p.w,b=p.h;
+  if(a>W&&!(rot&&b<=W)){ // too big either way: cut into strips joined with 1 in seams
+   if(rot&&b<a){const x=a;a=b;b=x}
+   const k=Math.ceil((a-1)/(W-1)),sw=(a+(k-1))/k;split.push({label:p.label,strips:k});
+   for(let i=0;i<k;i++)items.push({w:sw,h:b,label:p.label+' ('+(i+1)+'/'+k+')',fixed:true,ref:p.ref});
+  }else items.push({w:a,h:b,label:p.label,ref:p.ref,fixed:!rot})});
+ const ors=(it,pref)=>{const o=[[it.w,it.h]];if(!it.fixed&&it.w!==it.h&&it.h<=W)o.push([it.h,it.w]);
+  const ok=o.filter(x=>x[0]<=W);return pref==='low'?ok.sort((p,q)=>p[1]-q[1]):ok.sort((p,q)=>q[1]-p[1])};
+ let best=null;
+ for(const pref of ['low','tall']){
+  const L=items.map(it=>({it,o:ors(it,pref)})).sort((p,q)=>q.o[0][1]-p.o[0][1]||q.o[0][0]-p.o[0][0]);
+  const shelves=[];
+  L.forEach(({it,o})=>{let done=false;
+   for(const s of shelves){for(const [w,h] of o){if(h<=s.h+1e-9&&w<=s.rem+1e-9){s.p.push({x:W-s.rem,y:s.y,w,h,label:it.label,ref:it.ref});s.rem-=w;done=true;break}}if(done)break}
+   if(!done){const [w,h]=o[0],y=shelves.reduce((a,s)=>a+s.h,0);shelves.push({y,h,rem:W-w,p:[{x:0,y,w,h,label:it.label,ref:it.ref}]})}});
+  const len=shelves.reduce((a,s)=>a+s.h,0);if(!best||len<best.len-1e-9)best={len,shelves}}
+ const placed=best?best.shelves.flatMap(s=>s.p):[],used=placed.reduce((a,p)=>a+p.w*p.h,0);
+ return{len:best?best.len:0,placed,used,split,rows:best?best.shelves.length:0}}
+function costCalc(C){const W=Math.max(num(C.roll),10),b=num(C.board)/25.4,wrap=num(C.wrap),s=num(C.seam),cut=num(C.cut)/100,mg=Math.max(num(C.margin),0);
+ const spRate=t=>num(C.spg)*(num(C.spT)>0?t/num(C.spT):1);
+  let panels=[],lines=[],buttons=0,warn=[];
+ if(C.mode==='headboard'){const H=C.hb,w=num(H.w),h=num(H.h),t=num(H.t),n=Math.max(1,Math.round(num(H.n)));
+  if(w>0&&h>0){const r=Math.max(1,Math.round(num(H.r))),gap=Math.max(num(H.gap),1),c=Math.max(1,Math.floor(w/gap)),dia=H.style!=='grid';
+   const auto=dia?Math.ceil(r/2)*c+Math.floor(r/2)*Math.max(c-1,0):r*c,cnt=String(H.count).trim()!==''?Math.max(0,Math.round(num(H.count))):auto;
+   const tx=String(H.tx).trim()!==''?num(H.tx):t/2,ty=String(H.ty).trim()!==''?num(H.ty):t/2,edge=t+b+wrap;
+   const pw=w+tx*c+2*edge,ph=h+ty*r+2*edge;
+   for(let i=0;i<n;i++)panels.push({w:pw,h:ph,label:'Headboard'+(n>1?' '+(i+1):''),ref:0});
+   buttons=cnt*n;
+   lines.push({name:'Headboard '+w+' × '+h+' in, '+(dia?'diamond':'square')+' tufted, '+cnt+' buttons, '+t+' in sponge',n,sp:w*h,spT:t,bd:w*h,z:0,st:num(H.st),g:num(H.g),tl:num(H.lab)+num(H.labB)*cnt,btn:cnt,area:pw*ph});
+   return finish({hb:{w,h,t,n,r,c,cnt,auto,tx,ty,edge,pw,ph,dia,gap}})}}
+ else (C.rows||[]).forEach((r,i)=>{const n=Math.max(0,Math.round(num(r.n))),l=num(r.l),w=num(r.w),t=num(r.t);if(!(n>0&&l>0&&w>0))return;let ps=[];
+  if(r.k==='board'){const e=t+b+wrap;ps=[[l+2*e,w+2*e,'face + sides']]}
+  else ps=[[l+2*s,w+2*s,'top'],[l+2*s,w+2*s,'bottom'],[l+2*s,t+2*s,'side'],[l+2*s,t+2*s,'side'],[w+2*s,t+2*s,'end'],[w+2*s,t+2*s,'end']];
+  let area=0;for(let k=0;k<n;k++)ps.forEach(([a,c,lb])=>{panels.push({w:a,h:c,label:(r.name||'Cushion')+' '+(n>1?(k+1)+' ':'')+lb,ref:lines.length});area+=a*c});
+  lines.push({name:(r.name||'Cushion')+' ('+l+' × '+w+' × '+t+' in, '+(r.k==='board'?'back on foam board':'all sides rexine, zip')+')',n,sp:l*w,spT:t,bd:r.k==='board'?l*w:0,z:num(r.z),st:num(r.st),g:num(r.g),tl:num(r.tl),btn:0,area:area/n})});
+ return finish({});
+ function finish(extra){const pk=rollPack(panels,W,!!C.rot),buy=pk.len*(1+cut),buyM=buy*IN_M,buyYd=buy/36;
+  const raxCost=C.raxU==='m'?buyM*num(C.rax):C.raxU==='yd'?buyYd*num(C.rax):buyM*W*IN_M*num(C.rax);
+  const allArea=lines.reduce((a,x)=>a+x.area*x.n,0)||1;
+  lines.forEach(x=>{x.raxC=raxCost*x.area/allArea;x.spC=x.sp/144*spRate(x.spT);x.bdC=x.bd/144*num(C.bdP);x.btnC=x.btn*num(C.btn);
+   x.each=x.raxC+x.spC+x.bdC+x.z+x.st+x.g+x.tl+x.btnC;x.price=num(x.each*(1+mg/100))});
+  const sum=k=>lines.reduce((a,x)=>a+x[k]*x.n,0);
+  const bdArea=lines.reduce((a,x)=>a+x.bd*x.n,0);if(bdArea>0&&!(num(C.bdP)>0))warn.push('Enter the foam board price, or the board is costed at 0.');
+  if(!(num(C.rax)>0))warn.push('Enter the rexine price.');if(pk.split.length)warn.push(pk.split.map(x=>x.label+' is wider than the roll both ways, so it is cut in '+x.strips+' strips and joined').join('. ')+'.');
+  const cost=lines.reduce((a,x)=>a+x.each*x.n,0),total=num(lines.reduce((a,x)=>a+(x.price*x.n),0));
+  return{...extra,W,pk,buy,buyM,buyYd,raxCost,lines,buttons,cost,total,mg,bdArea,spArea:lines.reduce((a,x)=>a+x.sp*x.n,0),
+   sum:{rax:raxCost,sp:sum('spC'),bd:sum('bdC'),z:sum('z'),sg:sum('st')+sum('g'),tl:sum('tl'),btn:sum('btnC')},waste:pk.len?1-pk.used/(buy*W):0,warn}}}
+let COST=null;
+function costInit(){if(!COST){const E=S.shop.cost||{};COST=JSON.parse(JSON.stringify({...COST_DEF,...E,hb:{...COST_DEF.hb,...(E.hb||{})},rows:(E.rows&&E.rows.length?E.rows:COST_DEF.rows)}))}return COST}
+V.costing=()=>{const C=costInit(),H=C.hb,n=(k,lbl,v,st,extra)=>`<label>${lbl}<input name="${k}" type="number" step="${st||'0.25'}" min="0" value="${esc(v??'')}"${extra||''}></label>`;
+ return `<form class="card" data-f="cost"><h2>Sofa and headboard costing</h2><p class="mute">Lists every rexine piece with its allowances, lays the pieces across the roll in rows (biggest first, each tried both ways), and adds up the length to buy. Then it adds sponge, board, zips, staples, glue, labour and your margin.</p>
+ <div class="row"><label>What are you costing?<select name="mode">${opts([['sofa','Sofa cushions'],['headboard','Bed headboard (button tufted)']],C.mode)}</select></label></div>
+ <h3>Customer</h3><div class="row"><label>Customer (optional)<select name="cid"><option value="">New / not in list</option>${opts(R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]))}</select></label><label>Name<input name="cname"></label><label>Description<input name="desc" value="${C.mode==='headboard'?'Bed headboard':'Sofa cushions'}"></label></div>
+ <h3>Rexine roll</h3><div class="row">${n('roll','Roll width (in)',C.roll,'1')}<label>Rexine price (Rf)<input name="rax" type="number" step="0.01" min="0" value="${esc(C.rax)}"></label><label>Price is<select name="raxU">${opts([['sqm','per sq m'],['m','per metre of roll'],['yd','per yard of roll']],C.raxU)}</select></label>${n('cut','Extra for cutting mistakes (%)',C.cut,'1')}</div>
+ <label style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="rot"${C.rot?' checked':''} style="width:auto;min-height:0;margin:0"> Pieces can be turned on the roll (untick for embossed rexine with a direction)</label>
+ <h3>Sponge, board and allowances</h3><div class="row">${n('spg','Sponge (Rf per sq ft)',C.spg,'0.01')}${n('spT','…for sponge this thick (in)',C.spT,'0.5')}${n('bdP','Foam board (Rf per sq ft)',C.bdP,'0.01')}</div>
+ <div class="row">${n('board','Board thickness (mm, 12 to 18)',C.board,'1',' max="18"')}${n('wrap','Staple wrap onto the board, each side (in)',C.wrap)}${n('seam','Seam allowance each edge (in)',C.seam)}${n('margin','Margin added on top (%)',C.margin,'1')}</div>
+ <div id="csofa"${C.mode==='sofa'?'':' hidden'}><h3>Cushions</h3><p class="mute" style="margin-top:0"><b>All sides rexine:</b> top, bottom and 4 side strips, each with the seam allowance, closed with a zip. <b>Back on foam board:</b> one piece over the face and sides that wraps onto the board for stapling.</p><div id="crows">${C.rows.map(costRow).join('')}</div><div class="acts" style="margin:6px 0 12px"><button type="button" class="ghost" data-cadd="1">+ Add cushion</button></div></div>
+ <div id="chb"${C.mode==='headboard'?'':' hidden'}><h3>Headboard</h3><div class="row">${n('hw','Width (in)',H.w)}${n('hh','Height (in)',H.h)}${n('ht','Sponge thickness (in)',H.t,'0.5')}${n('hn','How many',H.n,'1')}</div>
+ <div class="row"><label>Tufting<select name="hstyle">${opts([['diamond','Diamond (rows staggered)'],['grid','Square (buttons in line)']],H.style)}</select></label>${n('hr','Button rows down',H.r,'1')}${n('hgap','Button spacing across (in)',H.gap,'0.5')}<label>Button count (blank = work it out)<input name="hcount" type="number" step="1" min="0" value="${esc(H.count)}"></label></div>
+ <div class="row"><label>Extra rexine per button across (in)<input name="htx" type="number" step="0.25" min="0" value="${esc(H.tx)}" placeholder="half the sponge"></label><label>Extra rexine per row down (in)<input name="hty" type="number" step="0.25" min="0" value="${esc(H.ty)}" placeholder="half the sponge"></label>${n('btn','Button price (Rf each)',C.btn,'0.01')}${n('hlabB','Labour per button (Rf)',H.labB,'0.01')}</div>
+ <div class="row">${n('hlab','Labour per headboard (Rf)',H.lab,'0.01')}${n('hst','Staples (Rf)',H.st,'0.01')}${n('hg','Glue (Rf)',H.g,'0.01')}</div></div>
+ <div id="cout" class="card" style="background:var(--soft,#f6efe2);margin-top:10px"></div>
+ <p class="mute">The starting figures are defaults to change: the rexine, sponge and foam board prices are yours; the button price, labour per button, allowances are only starting points. Save the ones you use.</p>
+ <div class="acts" style="margin-top:12px"><button>Make quotation</button><button type="button" class="ghost" data-csave="1">Save these as my defaults</button></div></form>`};
+function costRow(r){r=r||{};const n=(k,lbl,v,st)=>`<label>${lbl}<input name="${k}" type="number" step="${st||'0.25'}" min="0" value="${esc(v??'')}"></label>`;
+ return `<div class="crow" style="border-top:1px solid var(--line);padding-top:10px;margin-bottom:6px"><div class="row" style="align-items:end"><label style="grid-column:span 2">Cushion<input name="cn" value="${esc(r.name||'')}" placeholder="e.g. Seat cushion"></label>${n('cq','How many',r.n??1,'1')}${n('cl','Length (in)',r.l)}${n('cw','Width (in)',r.w)}${n('ct','Thickness (in)',r.t??2)}<label style="grid-column:span 2">Rexine covers<select name="ck">${opts([['full','All sides rexine (zip)'],['board','Back on foam board']],r.k||'full')}</select></label></div>
+ <div class="row" style="align-items:end">${n('cz','Zip (Rf)',r.z??0,'0.01')}${n('cst','Staples (Rf)',r.st??0,'0.01')}${n('cg','Glue (Rf)',r.g??0,'0.01')}${n('ctl','Tailoring (Rf)',r.tl??0,'0.01')}<div><button type="button" class="sm del" data-crm="1" style="margin-bottom:6px">✕ Remove</button></div></div></div>`}
+function costRead(f){const g=k=>f.elements[k]?f.elements[k].value:'',q=(r,k)=>r.querySelector('[name='+k+']').value;
+ return{mode:g('mode')==='headboard'?'headboard':'sofa',roll:num(g('roll')),rot:!!(f.elements.rot&&f.elements.rot.checked),cut:num(g('cut')),seam:num(g('seam')),wrap:num(g('wrap')),board:num(g('board')),rax:num(g('rax')),raxU:g('raxU'),spg:num(g('spg')),spT:num(g('spT')),bdP:num(g('bdP')),btn:num(g('btn')),margin:num(g('margin')),
+  rows:[...f.querySelectorAll('.crow')].map(r=>({name:q(r,'cn').trim(),n:num(q(r,'cq')),l:num(q(r,'cl')),w:num(q(r,'cw')),t:num(q(r,'ct')),k:q(r,'ck')==='board'?'board':'full',z:num(q(r,'cz')),st:num(q(r,'cst')),g:num(q(r,'cg')),tl:num(q(r,'ctl'))})),
+  hb:{w:num(g('hw')),h:num(g('hh')),t:num(g('ht')),n:num(g('hn')),style:g('hstyle'),r:num(g('hr')),gap:num(g('hgap')),count:g('hcount'),tx:g('htx'),ty:g('hty'),labB:num(g('hlabB')),lab:num(g('hlab')),st:num(g('hst')),g:num(g('hg'))}}}
+function costSvg(c){const L=Math.max(c.pk.len,1),W=c.W,cols=['#e9d5f0','#f6e2b8','#cfe8d6','#d6e4f5','#f5d3cf','#e4e0cf'];
+ return `<svg viewBox="-1 -1 ${L+2} ${W+2}" style="width:100%;max-height:220px;background:#fff;border-radius:8px" role="img" aria-label="Rexine pieces on the roll"><rect x="0" y="0" width="${L}" height="${W}" fill="#f2f2f2" stroke="#999" stroke-width="0.3"/>${c.pk.placed.map(p=>`<g><rect x="${p.y}" y="${p.x}" width="${p.h}" height="${p.w}" fill="${cols[(p.ref||0)%cols.length]}" stroke="#555" stroke-width="0.3"><title>${esc(p.label)}: ${f1(p.w)} × ${f1(p.h)} in</title></rect>${p.h>8&&p.w>4?`<text x="${p.y+p.h/2}" y="${p.x+p.w/2}" font-size="${Math.min(3.2,p.h/8)}" text-anchor="middle" dominant-baseline="middle" fill="#333">${esc(p.label.length>26?p.label.slice(0,25)+'…':p.label)}</text>`:''}</g>`).join('')}</svg><p class="mute" style="margin:4px 0 10px">The roll runs left to right (${f1(c.pk.len)} in long); its ${W} in width is top to bottom. Hover or tap a piece for its size.</p>`}
+const f1=v=>String(Math.round(v*10)/10);
+function costDraw(){const f=$('form[data-f=cost]');if(!f)return;COST=costRead(f);const c=costCalc(COST),d=v=>num(v).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
+ $('#csofa').hidden=COST.mode!=='sofa';$('#chb').hidden=COST.mode!=='headboard';
+ if(!c.lines.length){$('#cout').innerHTML='<p class="empty">Enter at least one size.</p>';return}
+ const H=c.hb,S2=c.sum;
+ $('#cout').innerHTML=`<h3 style="margin-top:0">Rexine to buy: ${d(c.buyM)} m (${d(c.buyYd)} yd)</h3>
+ <p style="margin:0 0 8px">Pieces take ${f1(c.pk.len)} in of the ${c.W} in roll in ${c.pk.rows} row${c.pk.rows>1?'s':''}, plus ${num(COST.cut)}% for cutting mistakes = ${f1(c.buy)} in. Waste about <b>${Math.round(c.waste*100)}%</b> (offcuts and the strip left beside the pieces, which you may use for other work).</p>
+ ${H?`<p class="mute" style="margin:0 0 8px">Headboard piece ${f1(H.pw)} × ${f1(H.ph)} in: ${H.w} in + ${f1(H.tx)} in × ${H.c} buttons across + 2 × ${f1(H.edge)} in edge (sponge ${H.t} in, board ${f1(num(COST.board)/25.4)} in, staple wrap ${num(COST.wrap)} in); ${H.h} in + ${f1(H.ty)} in × ${H.r} rows + the same edges. ${H.cnt} buttons${String(COST.hb.count).trim()===''?` (${H.dia?'rows of '+H.c+' and '+Math.max(H.c-1,0)+' staggered':H.r+' rows of '+H.c}, about ${f1(H.w/H.c)} in apart)`:''}.</p>`:''}
+ ${c.warn.map(w=>`<p class="late" style="margin:0 0 6px">${esc(w)}</p>`).join('')}
+ ${costSvg(c)}
+ <table><tbody>
+ <tr><td>Rexine ${d(c.buyM)} m</td><td class="n">${d(S2.rax)}</td></tr>
+ <tr><td>Sponge ${f1(c.spArea/144)} sq ft</td><td class="n">${d(S2.sp)}</td></tr>
+ ${c.bdArea?`<tr><td>Foam board ${f1(c.bdArea/144)} sq ft × ${rf(COST.bdP)}</td><td class="n">${d(S2.bd)}</td></tr>`:''}
+ ${S2.z?`<tr><td>Zips</td><td class="n">${d(S2.z)}</td></tr>`:''}
+ <tr><td>Staples and glue</td><td class="n">${d(S2.sg)}</td></tr>
+ ${c.buttons?`<tr><td>Buttons ${c.buttons} × ${rf(COST.btn)}</td><td class="n">${d(S2.btn)}</td></tr>`:''}
+ <tr><td>${H?'Labour':'Tailoring'}</td><td class="n">${d(S2.tl)}</td></tr>
+ <tr><td><b>Cost</b></td><td class="n"><b>${d(c.cost)}</b></td></tr>
+ <tr><td><b>Selling price</b>${c.mg>0?` (cost + ${c.mg}%)`:' (set a margin above)'}</td><td class="n"><b>${rf(c.total)}</b></td></tr></tbody></table>
+ ${c.lines.length>1?`<details style="margin-top:8px"><summary class="mute">Each cushion</summary><table class="stack"><tbody>${c.lines.map(x=>`<tr><td>${x.n} × ${esc(x.name)}</td><td class="n">cost ${d(x.each)} each</td><td class="n">${rf(x.price)} each</td></tr>`).join('')}</tbody></table></details>`:''}`}
+H.cost=async(f,el)=>{const C=costRead(el),c=costCalc(C);if(!c.lines.length){note('Enter at least one size.');return}const cu=f.cid?cust(f.cid):null;if(!cu&&!String(f.cname||'').trim()){note('Choose the customer or type a name.');return}
+ const items=c.lines.map(x=>({service:x.name,qty:x.n,qunit:'pcs',price:x.price})).filter(i=>i.qty>0&&i.price>0);
+ const sub=num(items.reduce((a,i)=>a+i.qty*i.price,0)),gst=gstOn()?num(sub*0.08):0,n=num(S.shop.nextQuote)||1;await setShop({nextQuote:n+1});
+ const qid=await add('quotes',{no:'Q-'+String(n).padStart(4,'0'),status:'draft',ts:Date.now(),acct:1,cid:cu?cu.id:'',custName:cu?cu.name:f.cname.trim(),phone:cu?cu.phone||'':'',addr:'',items,discount:0,gst,total:num(sub+gst),date:today(),valid:addDays(today(),14),
+  notes:(f.desc||(C.mode==='headboard'?'Bed headboard':'Sofa cushions'))+'. Rexine about '+num(c.buyM)+' m off a '+c.W+' in roll.',est:{kind:C.mode,inputs:C,raxM:num(c.buyM),matCost:num(c.cost)}});
+ note('Quotation made.');location.hash='#quotes';setTimeout(()=>showQuoteDoc(qid),400)};
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('form[data-f=cost]')){costDraw();dirty=true}});
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('form[data-f=cost]'))costDraw()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cadd],[data-crm],[data-csave]');if(!b||!b.closest('form[data-f=cost]'))return;const d=b.dataset;
+ if(d.cadd){$('#crows').insertAdjacentHTML('beforeend',costRow({n:1,t:2,k:'full'}));costDraw();return}
+ if(d.crm){if($('#crows').children.length>1)b.closest('.crow').remove();costDraw();return}
+ if(d.csave){const C=costRead(b.closest('form'));C.rows=C.rows.filter(r=>r.l>0&&r.w>0);safe(async()=>{await setShop({cost:C});note('Saved as your defaults.')})}});
+document.addEventListener('change',e=>{if(e.target.name==='mode'&&e.target.closest&&e.target.closest('form[data-f=cost]')){const ds=e.target.form.elements.desc;if(ds&&/^(Bed headboard|Sofa cushions)$/.test(ds.value))ds.value=e.target.value==='headboard'?'Bed headboard':'Sofa cushions'}});
 function live(){const v=V[route()];if(v.live&&$('#live'))$('#live').innerHTML=v.live()}
 function render(full){const r=route(),v=V[r];
  $('#nav').innerHTML=NAV.map(([k,t])=>`<a href="#${k}" class="${k===r?'on':''}">${t}</a>`).join('');
  const A=ACCTS();if(BIZ>=A.length)BIZ=-1;$('#shopName').textContent=BIZ>=0?A[BIZ].name:'Fanaaru Investment';
  const th=THEME[BIZ>=0?BIZ%THEME.length:0],rs=document.documentElement.style;rs.setProperty('--plumbg',BIZ>=0?th[0]:'#2b2230');rs.setProperty('--plum','light-dark('+th[0]+','+th[2]+')');
  $('#biz').innerHTML=A.length>1?[...A.map((a,i)=>[i,a.name]),[-1,'Both']].map(([i,n])=>`<button type="button" role="tab" aria-selected="${i===BIZ}" class="${i===BIZ?'on':''}" data-biz="${i}">${esc(n)}</button>`).join(''):'';
- if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();if(r==='till')drawTill();if(r==='estimate')estDraw();if(r==='sales')saleDraw();}
+ if(full||!dirty){$('#view').innerHTML=v();if(r==='new-job'&&$('#jsv')){measBox();drawItems()}if(r==='scan')drawScan();if(r==='till')drawTill();if(r==='estimate')estDraw();if(r==='costing')costDraw();if(r==='sales')saleDraw();}
  live()}
 $('#tape').innerHTML=Array.from({length:60},(_,i)=>`<span style="left:${i*50+3}px">${i}</span>`).join('');
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.bmlspamt){const s=bmlSp.find(x=>x.id===e.target.dataset.bmlspamt);if(s){s.amt=num(e.target.value);$('#bmlspsum').innerHTML=bmlSpSum()}return}if(e.target.id==='trq'||e.target.id==='trf'||e.target.id==='qq')live();if(e.target.closest&&e.target.closest('form[data-f=quote]')){if(e.target.name==='qd'){const s=S.services.find(v=>v.name===e.target.value),p=e.target.closest('.qline').querySelector('[name=qp]');if(s&&!p.value)p.value=s.price||''}qDraw()}});
