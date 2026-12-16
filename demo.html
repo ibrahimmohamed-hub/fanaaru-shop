@@ -978,7 +978,7 @@ H.est=async(f,el)=>{const c=estCalc(el);if(!c.rows.length){note('Enter at least 
 /* ---------- sofa and headboard costing (rexine laid out on the roll) ---------- */
 const COST_DEF={mode:'sofa',roll:60,rot:true,cut:5,seam:0.5,wrap:3,board:12,rax:350,raxU:'sqm',spg:45,spT:2,bdP:45,btn:5,margin:0,
  rows:[{name:'Seat cushion',n:3,l:22,w:22,t:4,k:'full',z:50,st:0,g:0,tl:100},{name:'Back cushion',n:3,l:22,w:18,t:3,k:'board',z:0,st:30,g:50,tl:100}],
- hb:{w:60,h:16,t:3,n:1,style:'diamond',r:2,gap:8,count:'',tx:'',ty:'',labB:10,lab:0,st:30,g:50}};
+ hb:{w:60,h:16,t:3,n:1,style:'diamond',r:2,gap:8,count:'',tx:'',ty:'',labB:10,lab:300,st:30,g:50}};
 const IN_M=0.0254;
 // Lay rectangular panels on a roll W inches wide. Each panel {w,h,label}: w across the roll, h along it.
 // Rows (shelves) across the roll, biggest first; each panel tried both ways when rot is true.
@@ -1044,7 +1044,7 @@ V.costing=()=>{const C=costInit(),H=C.hb,n=(k,lbl,v,st,extra)=>`<label>${lbl}<in
  <div id="chb"${C.mode==='headboard'?'':' hidden'}><h3>Headboard</h3><div class="row">${n('hw','Width (in)',H.w)}${n('hh','Height (in)',H.h)}${n('ht','Sponge thickness (in)',H.t,'0.5')}${n('hn','How many',H.n,'1')}</div>
  <div class="row"><label>Tufting<select name="hstyle">${opts([['diamond','Diamond (rows staggered)'],['grid','Square (buttons in line)']],H.style)}</select></label>${n('hr','Button rows down',H.r,'1')}${n('hgap','Button spacing across (in)',H.gap,'0.5')}<label>Button count (blank = work it out)<input name="hcount" type="number" step="1" min="0" value="${esc(H.count)}"></label></div>
  <div class="row"><label>Extra rexine per button across (in)<input name="htx" type="number" step="0.25" min="0" value="${esc(H.tx)}" placeholder="half the sponge"></label><label>Extra rexine per row down (in)<input name="hty" type="number" step="0.25" min="0" value="${esc(H.ty)}" placeholder="half the sponge"></label>${n('btn','Button price (Rf each)',C.btn,'0.01')}${n('hlabB','Labour per button (Rf)',H.labB,'0.01')}</div>
- <div class="row">${n('hlab','Other labour: frame, fixing (Rf)',H.lab,'0.01')}${n('hst','Staples (Rf)',H.st,'0.01')}${n('hg','Glue (Rf)',H.g,'0.01')}</div></div>
+ <div class="row">${n('hlab','Labour per headboard (Rf)',H.lab,'0.01')}${n('hst','Staples (Rf)',H.st,'0.01')}${n('hg','Glue (Rf)',H.g,'0.01')}</div></div>
  <div id="cout" class="card" style="background:var(--soft,#f6efe2);margin-top:10px"></div>
  <p class="mute">The starting figures are defaults to change: the rexine, sponge and foam board prices are yours; the button price, labour per button, allowances are only starting points. Save the ones you use.</p>
  <div class="acts" style="margin-top:12px"><button>Make quotation</button><button type="button" class="ghost" data-csave="1">Save these as my defaults</button></div></form>`};
