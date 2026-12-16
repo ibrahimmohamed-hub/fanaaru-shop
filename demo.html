@@ -976,7 +976,7 @@ H.est=async(f,el)=>{const c=estCalc(el);if(!c.rows.length){note('Enter at least 
   notes:(f.desc||'Sofa reupholstery')+'. Cushions: '+c.rows.map(r=>r.n+' × '+r.l+'×'+r.w+'×'+r.t+' in ('+r.name+')').join(', ')+'.',est:{rows:c.rows,covLen:c.covLen,sqft:c.sqft,psf:c.bySq?c.psf:0,sheets:c.sheets,matCost:c.mat}});
  note('Quotation made.');location.hash='#quotes';setTimeout(()=>showQuoteDoc(qid),400)};
 /* ---------- sofa and headboard costing (rexine laid out on the roll) ---------- */
-const COST_DEF={mode:'sofa',roll:60,rot:true,cut:5,seam:0.5,wrap:3,board:12,rax:350,raxU:'sqm',spg:45,spT:2,bdP:0,bdS:'96 x 48',btn:5,margin:0,
+const COST_DEF={mode:'sofa',roll:60,rot:true,cut:5,seam:0.5,wrap:3,board:12,rax:350,raxU:'sqm',spg:45,spT:2,bdP:45,btn:5,margin:0,
  rows:[{name:'Seat cushion',n:3,l:22,w:22,t:4,k:'full',z:50,st:0,g:0,tl:100},{name:'Back cushion',n:3,l:22,w:18,t:3,k:'board',z:0,st:30,g:50,tl:100}],
  hb:{w:60,h:16,t:3,n:1,style:'diamond',r:2,gap:8,count:'',tx:'',ty:'',labB:10,lab:0,st:30,g:50}};
 const IN_M=0.0254;
@@ -1003,8 +1003,7 @@ function rollPack(panels,W,rot){const items=[],split=[];
  return{len:best?best.len:0,placed,used,split,rows:best?best.shelves.length:0}}
 function costCalc(C){const W=Math.max(num(C.roll),10),b=num(C.board)/25.4,wrap=num(C.wrap),s=num(C.seam),cut=num(C.cut)/100,mg=Math.max(num(C.margin),0);
  const spRate=t=>num(C.spg)*(num(C.spT)>0?t/num(C.spT):1);
- const sh=String(C.bdS).split(/[x×*]/).map(num),shA=(sh[0]||96)*(sh[1]||48);
- let panels=[],lines=[],buttons=0,warn=[];
+  let panels=[],lines=[],buttons=0,warn=[];
  if(C.mode==='headboard'){const H=C.hb,w=num(H.w),h=num(H.h),t=num(H.t),n=Math.max(1,Math.round(num(H.n)));
   if(w>0&&h>0){const r=Math.max(1,Math.round(num(H.r))),gap=Math.max(num(H.gap),1),c=Math.max(1,Math.floor(w/gap)),dia=H.style!=='grid';
    const auto=dia?Math.ceil(r/2)*c+Math.floor(r/2)*Math.max(c-1,0):r*c,cnt=String(H.count).trim()!==''?Math.max(0,Math.round(num(H.count))):auto;
@@ -1023,13 +1022,13 @@ function costCalc(C){const W=Math.max(num(C.roll),10),b=num(C.board)/25.4,wrap=n
  function finish(extra){const pk=rollPack(panels,W,!!C.rot),buy=pk.len*(1+cut),buyM=buy*IN_M,buyYd=buy/36;
   const raxCost=C.raxU==='m'?buyM*num(C.rax):C.raxU==='yd'?buyYd*num(C.rax):buyM*W*IN_M*num(C.rax);
   const allArea=lines.reduce((a,x)=>a+x.area*x.n,0)||1;
-  lines.forEach(x=>{x.raxC=raxCost*x.area/allArea;x.spC=x.sp/144*spRate(x.spT);x.bdC=x.bd*(1+cut)/shA*num(C.bdP);x.btnC=x.btn*num(C.btn);
+  lines.forEach(x=>{x.raxC=raxCost*x.area/allArea;x.spC=x.sp/144*spRate(x.spT);x.bdC=x.bd/144*num(C.bdP);x.btnC=x.btn*num(C.btn);
    x.each=x.raxC+x.spC+x.bdC+x.z+x.st+x.g+x.tl+x.btnC;x.price=num(x.each*(1+mg/100))});
   const sum=k=>lines.reduce((a,x)=>a+x[k]*x.n,0);
   const bdArea=lines.reduce((a,x)=>a+x.bd*x.n,0);if(bdArea>0&&!(num(C.bdP)>0))warn.push('Enter the foam board price, or the board is costed at 0.');
   if(!(num(C.rax)>0))warn.push('Enter the rexine price.');if(pk.split.length)warn.push(pk.split.map(x=>x.label+' is wider than the roll both ways, so it is cut in '+x.strips+' strips and joined').join('. ')+'.');
   const cost=lines.reduce((a,x)=>a+x.each*x.n,0),total=num(lines.reduce((a,x)=>a+(x.price*x.n),0));
-  return{...extra,W,pk,buy,buyM,buyYd,raxCost,lines,buttons,cost,total,mg,bdArea,bdSheets:bdArea?Math.ceil(bdArea*(1+cut)/shA):0,spArea:lines.reduce((a,x)=>a+x.sp*x.n,0),
+  return{...extra,W,pk,buy,buyM,buyYd,raxCost,lines,buttons,cost,total,mg,bdArea,spArea:lines.reduce((a,x)=>a+x.sp*x.n,0),
    sum:{rax:raxCost,sp:sum('spC'),bd:sum('bdC'),z:sum('z'),sg:sum('st')+sum('g'),tl:sum('tl'),btn:sum('btnC')},waste:pk.len?1-pk.used/(buy*W):0,warn}}}
 let COST=null;
 function costInit(){if(!COST){const E=S.shop.cost||{};COST=JSON.parse(JSON.stringify({...COST_DEF,...E,hb:{...COST_DEF.hb,...(E.hb||{})},rows:(E.rows&&E.rows.length?E.rows:COST_DEF.rows)}))}return COST}
@@ -1039,7 +1038,7 @@ V.costing=()=>{const C=costInit(),H=C.hb,n=(k,lbl,v,st,extra)=>`<label>${lbl}<in
  <h3>Customer</h3><div class="row"><label>Customer (optional)<select name="cid"><option value="">New / not in list</option>${opts(R.customers.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(x=>[x.id,x.name+(x.phone?' · '+x.phone:'')]))}</select></label><label>Name<input name="cname"></label><label>Description<input name="desc" value="${C.mode==='headboard'?'Bed headboard':'Sofa cushions'}"></label></div>
  <h3>Rexine roll</h3><div class="row">${n('roll','Roll width (in)',C.roll,'1')}<label>Rexine price (Rf)<input name="rax" type="number" step="0.01" min="0" value="${esc(C.rax)}"></label><label>Price is<select name="raxU">${opts([['sqm','per sq m'],['m','per metre of roll'],['yd','per yard of roll']],C.raxU)}</select></label>${n('cut','Extra for cutting mistakes (%)',C.cut,'1')}</div>
  <label style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="rot"${C.rot?' checked':''} style="width:auto;min-height:0;margin:0"> Pieces can be turned on the roll (untick for embossed rexine with a direction)</label>
- <h3>Sponge, board and allowances</h3><div class="row">${n('spg','Sponge (Rf per sq ft)',C.spg,'0.01')}${n('spT','…for sponge this thick (in)',C.spT,'0.5')}${n('bdP','Foam board (Rf per sheet)',C.bdP,'0.01')}<label>Board sheet size (in)<input name="bdS" value="${esc(C.bdS)}"></label></div>
+ <h3>Sponge, board and allowances</h3><div class="row">${n('spg','Sponge (Rf per sq ft)',C.spg,'0.01')}${n('spT','…for sponge this thick (in)',C.spT,'0.5')}${n('bdP','Foam board (Rf per sq ft)',C.bdP,'0.01')}</div>
  <div class="row">${n('board','Board thickness (mm, 12 to 18)',C.board,'1',' max="18"')}${n('wrap','Staple wrap onto the board, each side (in)',C.wrap)}${n('seam','Seam allowance each edge (in)',C.seam)}${n('margin','Margin added on top (%)',C.margin,'1')}</div>
  <div id="csofa"${C.mode==='sofa'?'':' hidden'}><h3>Cushions</h3><p class="mute" style="margin-top:0"><b>All sides rexine:</b> top, bottom and 4 side strips, each with the seam allowance, closed with a zip. <b>Back on foam board:</b> one piece over the face and sides that wraps onto the board for stapling.</p><div id="crows">${C.rows.map(costRow).join('')}</div><div class="acts" style="margin:6px 0 12px"><button type="button" class="ghost" data-cadd="1">+ Add cushion</button></div></div>
  <div id="chb"${C.mode==='headboard'?'':' hidden'}><h3>Headboard</h3><div class="row">${n('hw','Width (in)',H.w)}${n('hh','Height (in)',H.h)}${n('ht','Sponge thickness (in)',H.t,'0.5')}${n('hn','How many',H.n,'1')}</div>
@@ -1047,13 +1046,13 @@ V.costing=()=>{const C=costInit(),H=C.hb,n=(k,lbl,v,st,extra)=>`<label>${lbl}<in
  <div class="row"><label>Extra rexine per button across (in)<input name="htx" type="number" step="0.25" min="0" value="${esc(H.tx)}" placeholder="half the sponge"></label><label>Extra rexine per row down (in)<input name="hty" type="number" step="0.25" min="0" value="${esc(H.ty)}" placeholder="half the sponge"></label>${n('btn','Button price (Rf each)',C.btn,'0.01')}${n('hlabB','Labour per button (Rf)',H.labB,'0.01')}</div>
  <div class="row">${n('hlab','Other labour: frame, fixing (Rf)',H.lab,'0.01')}${n('hst','Staples (Rf)',H.st,'0.01')}${n('hg','Glue (Rf)',H.g,'0.01')}</div></div>
  <div id="cout" class="card" style="background:var(--soft,#f6efe2);margin-top:10px"></div>
- <p class="mute">The starting figures are defaults to change: the rexine and sponge prices come from your cushion sheet; the button price, labour per button, allowances and board size are only starting points. Save the ones you use.</p>
+ <p class="mute">The starting figures are defaults to change: the rexine, sponge and foam board prices are yours; the button price, labour per button, allowances are only starting points. Save the ones you use.</p>
  <div class="acts" style="margin-top:12px"><button>Make quotation</button><button type="button" class="ghost" data-csave="1">Save these as my defaults</button></div></form>`};
 function costRow(r){r=r||{};const n=(k,lbl,v,st)=>`<label>${lbl}<input name="${k}" type="number" step="${st||'0.25'}" min="0" value="${esc(v??'')}"></label>`;
  return `<div class="crow" style="border-top:1px solid var(--line);padding-top:10px;margin-bottom:6px"><div class="row" style="align-items:end"><label style="grid-column:span 2">Cushion<input name="cn" value="${esc(r.name||'')}" placeholder="e.g. Seat cushion"></label>${n('cq','How many',r.n??1,'1')}${n('cl','Length (in)',r.l)}${n('cw','Width (in)',r.w)}${n('ct','Thickness (in)',r.t??2)}<label style="grid-column:span 2">Rexine covers<select name="ck">${opts([['full','All sides rexine (zip)'],['board','Back on foam board']],r.k||'full')}</select></label></div>
  <div class="row" style="align-items:end">${n('cz','Zip (Rf)',r.z??0,'0.01')}${n('cst','Staples (Rf)',r.st??0,'0.01')}${n('cg','Glue (Rf)',r.g??0,'0.01')}${n('ctl','Tailoring (Rf)',r.tl??0,'0.01')}<div><button type="button" class="sm del" data-crm="1" style="margin-bottom:6px">✕ Remove</button></div></div></div>`}
 function costRead(f){const g=k=>f.elements[k]?f.elements[k].value:'',q=(r,k)=>r.querySelector('[name='+k+']').value;
- return{mode:g('mode')==='headboard'?'headboard':'sofa',roll:num(g('roll')),rot:!!(f.elements.rot&&f.elements.rot.checked),cut:num(g('cut')),seam:num(g('seam')),wrap:num(g('wrap')),board:num(g('board')),rax:num(g('rax')),raxU:g('raxU'),spg:num(g('spg')),spT:num(g('spT')),bdP:num(g('bdP')),bdS:g('bdS'),btn:num(g('btn')),margin:num(g('margin')),
+ return{mode:g('mode')==='headboard'?'headboard':'sofa',roll:num(g('roll')),rot:!!(f.elements.rot&&f.elements.rot.checked),cut:num(g('cut')),seam:num(g('seam')),wrap:num(g('wrap')),board:num(g('board')),rax:num(g('rax')),raxU:g('raxU'),spg:num(g('spg')),spT:num(g('spT')),bdP:num(g('bdP')),btn:num(g('btn')),margin:num(g('margin')),
   rows:[...f.querySelectorAll('.crow')].map(r=>({name:q(r,'cn').trim(),n:num(q(r,'cq')),l:num(q(r,'cl')),w:num(q(r,'cw')),t:num(q(r,'ct')),k:q(r,'ck')==='board'?'board':'full',z:num(q(r,'cz')),st:num(q(r,'cst')),g:num(q(r,'cg')),tl:num(q(r,'ctl'))})),
   hb:{w:num(g('hw')),h:num(g('hh')),t:num(g('ht')),n:num(g('hn')),style:g('hstyle'),r:num(g('hr')),gap:num(g('hgap')),count:g('hcount'),tx:g('htx'),ty:g('hty'),labB:num(g('hlabB')),lab:num(g('hlab')),st:num(g('hst')),g:num(g('hg'))}}}
 function costSvg(c){const L=Math.max(c.pk.len,1),W=c.W,cols=['#e9d5f0','#f6e2b8','#cfe8d6','#d6e4f5','#f5d3cf','#e4e0cf'];
@@ -1071,7 +1070,7 @@ function costDraw(){const f=$('form[data-f=cost]');if(!f)return;COST=costRead(f)
  <table><tbody>
  <tr><td>Rexine ${d(c.buyM)} m</td><td class="n">${d(S2.rax)}</td></tr>
  <tr><td>Sponge ${f1(c.spArea/144)} sq ft</td><td class="n">${d(S2.sp)}</td></tr>
- ${c.bdArea?`<tr><td>Foam board ${f1(c.bdArea/144)} sq ft (about ${c.bdSheets} sheet${c.bdSheets>1?'s':''})</td><td class="n">${d(S2.bd)}</td></tr>`:''}
+ ${c.bdArea?`<tr><td>Foam board ${f1(c.bdArea/144)} sq ft × ${rf(COST.bdP)}</td><td class="n">${d(S2.bd)}</td></tr>`:''}
  ${S2.z?`<tr><td>Zips</td><td class="n">${d(S2.z)}</td></tr>`:''}
  <tr><td>Staples and glue</td><td class="n">${d(S2.sg)}</td></tr>
  ${c.buttons?`<tr><td>Buttons ${c.buttons} × ${rf(COST.btn)}</td><td class="n">${d(S2.btn)}</td></tr>`:''}
