@@ -103,7 +103,8 @@ const STAT=[['pending','Pending'],['progress','In progress'],['ready','Ready'],[
 const METH=['Cash','Transfer','Card'];
 /* Expense categories: each business has its own list (editable on the Expenses page); these are the starting lists */
 const EXDEF=[['Fabric purchase','Threads & accessories','Rent','Electricity & water','Staff salary','Transport & cargo','Repairs','Other'],['Materials purchase','Rent','Electricity & water','Staff salary','Transport & cargo','Repairs','Other']];
-const exCats=b=>{const own=(S.shop.expCats||{})[String(b)];return own&&own.length?own:(EXDEF[b]||EXDEF[0])};
+const EXREQ=['Stock','General expenditure','Carriage inward','Consumables'];
+const exCats=b=>{const own=(S.shop.expCats||{})[String(b)];const l=own&&own.length?own:(EXDEF[b]||EXDEF[0]);return [...EXREQ,...l.filter(x=>!EXREQ.includes(x))]};
 const EXCAT_NOW=()=>BIZ>=0?exCats(BIZ):[...new Set(ACCTS().flatMap((a,i)=>exCats(i)))];
 let db=null,dirty=false,draft={items:[]};
 const $=s=>document.querySelector(s);
@@ -401,7 +402,7 @@ const H={};
 H.sedit=async(f,el)=>{const d={kind:f.kind||'use',name:f.name.trim(),unit:f.unit,cost:num(f.cost),alert:num(f.alert),sell:num(f.sell),code:(f.code||'').trim()};if(f.biz!=null)d.biz=+f.biz;await upd('stock',el.dataset.id,d);modal('');note('Stock item updated.')};
 H.restock=async(f,el)=>{const s=S.stock.find(x=>x.id===el.dataset.id),q=num(f.qty),paid=num(f.paid);if(!s||q<=0)return;
  await upd('stock',s.id,{qty:num(num(s.qty)+q),cost:paid>0?avgCost(s.qty,s.cost,q,paid):num(s.cost)});
- if(paid>0)await add('expenses',{biz:s.biz||0,cat:'Stock purchase',amount:paid,meth:f.meth,date:f.date||today(),note:s.name+' +'+q+' '+s.unit,stock:true,stockId:s.id,ts:Date.now()});
+ if(paid>0)await add('expenses',{biz:s.biz||0,cat:'Stock',amount:paid,meth:f.meth,date:f.date||today(),note:s.name+' +'+q+' '+s.unit,stock:true,stockId:s.id,ts:Date.now()});
  modal('');note(q+' '+s.unit+' of '+s.name+' added'+(paid>0?' ('+rf(paid)+').':'.'))};
 H.mvstock=async(f,el)=>{const e=S.expenses.find(x=>x.id===el.dataset.id),q=num(f.qty);if(!e||q<=0)return;let sid=f.sid,label;
  if(sid){const s=R.stock.find(x=>x.id===sid);await upd('stock',sid,{qty:num(num(s.qty)+q),cost:avgCost(s.qty,s.cost,q,e.amount)});label=s.name+' +'+q+' '+s.unit}
@@ -650,7 +651,7 @@ async function saveScan(){const r=scan.result,b=scan.biz,meth=r.paidBy==='Unknow
   if(l.use==='stock'){const q=num(l.qty)||1;let sid=l.sid,label;
    if(sid){const s=R.stock.find(x=>x.id===sid);await upd('stock',sid,{qty:num(num(s.qty)+q),cost:avgCost(s.qty,s.cost,q,amt)});label=s.name+' +'+q+' '+s.unit}
    else{const name=(l.name||l.description||'Item').trim();sid=await add('stock',{biz:b,kind:'use',name,unit:l.unit,qty:q,cost:num(amt/q),alert:5});R.stock.push({id:sid,biz:b,name,unit:l.unit,qty:q,cost:num(amt/q)});label=name+' +'+q+' '+l.unit}
-   await add('expenses',{biz:b,cat:'Stock purchase',amount:amt,meth,date,note:label+(tag?' · '+tag:''),stock:true,stockId:sid,invoiceId:invId,ts:Date.now()});ns++}
+   await add('expenses',{biz:b,cat:'Stock',amount:amt,meth,date,note:label+(tag?' · '+tag:''),stock:true,stockId:sid,invoiceId:invId,ts:Date.now()});ns++}
   else{await add('expenses',{biz:b,cat:l.category,amount:amt,meth,date,note:l.description+(tag?' · '+tag:''),invoiceId:invId,ts:Date.now()});ne++}}
  scan=null;dirty=false;note(`Invoice saved to ${acctName(b)}: ${ns} stock line${ns===1?'':'s'}, ${ne} expense${ne===1?'':'s'}.`);location.hash=ns&&!ne?'#stock':'#expenses'}
 async function showInvoice(id){const s=await db.collection('invoices').doc(id).get();const v=s.exists?s.data():null;if(!v){note('Invoice not found.');return}
