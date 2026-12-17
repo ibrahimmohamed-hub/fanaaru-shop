@@ -440,8 +440,8 @@ function showCust(id){const c=cust(id),m=c.meas||{};const sv=S.services.filter(s
  <h3 style="margin-top:12px">Jobs</h3>${jobTable(S.jobs.filter(j=>j.cid===id))||'<p class="empty">None yet.</p>'}<div class="acts" style="margin-top:12px"><button class="ghost" data-close>Close</button><button class="del" data-del="customers:${esc(id)}">Delete customer</button></div>`)}
 
 /* ---------- stock modals ---------- */
-const UNITS=['m','yard','pcs','roll','box','sheet','kg','set','cone'];
-const QUNITS=['pcs','yard','muh','m','sq ft','set','sheet','roll','box','seat'];const isLen=u=>['yard','m','muh','cm','in'].includes(String(u||'').toLowerCase());
+const UNITS=['m','yard','ft','sq ft','pcs','roll','box','sheet','kg','set','cone'];
+const QUNITS=['pcs','yard','muh','m','ft','sq ft','set','sheet','roll','box','seat'];const isLen=u=>['yard','m','muh','cm','in','ft','feet'].includes(String(u||'').toLowerCase());
 const qtyTxt=i=>num(i.qty)+(i.qunit&&i.qunit!=='pcs'?' '+i.qunit:'');const qtyX=i=>i.qunit&&i.qunit!=='pcs'?qtyTxt(i)+' ':num(i.qty)+'× ';
 const SKINDS=[['use','Consumable (used in jobs)'],['sell','For selling (Till)'],['both','Both: used in jobs and sold']];const canSell=s=>skind(s)!=='use',canUse=s=>skind(s)!=='sell';const skind=s=>s.kind||(num(s.sell)>0?'sell':'use');
 function showSEdit(id){const s=S.stock.find(x=>x.id===id);if(!s)return;const u=UNITS.includes(s.unit)?UNITS:[s.unit,...UNITS];
@@ -961,11 +961,11 @@ function estCalc(f){const g=n=>f.elements[n]?f.elements[n].value:'',rows=[...f.q
  const sa=1,waste=1+num(g('waste'))/100,fw=Math.max(num(g('fw')),10);
  // each cushion: top + bottom + 4 sides, plus 1in seam allowance on every edge
  let area=0,spArea=0;rows.forEach(r=>{const L=r.l+2*sa,W=r.w+2*sa,T=r.t+2*sa;area+=r.n*(2*L*W+2*(r.l+r.w)*T);spArea+=r.n*r.l*r.w});
- const covS=R.stock.find(s=>s.id===g('cov')),covC=covS?num(covS.cost):num(g('covc')),covUnit=covS?covS.unit:'m';const toUnit=covUnit==='yard'?36:39.37;
- const covLen=num(Math.ceil(((area/fw)/toUnit*waste+num(g('extra')))*4)/4);
+ const covS=R.stock.find(s=>s.id===g('cov')),covC=covS?num(covS.cost):num(g('covc')),covUnit=covS?covS.unit:'m';const sqU=covUnit==='sq ft',toUnit=covUnit==='yard'?36:covUnit==='ft'?12:39.37;
+ const covLen=sqU?Math.ceil(area*waste/144+num(g('extra'))*39.37*fw/144):num(Math.ceil(((area/fw)/toUnit*waste+num(g('extra'))*39.37/toUnit)*4)/4);
  const sh=String(g('sheet')).split(/[x×*]/).map(num),shA=(sh[0]||72)*(sh[1]||36),spS=R.stock.find(s=>s.id===g('sp')),spC=spS?num(spS.cost):num(g('spc'));const sheets=rows.length?Math.ceil(spArea*waste/shA):0;
  const oth=num(g('oth')),seats=Math.max(1,num(g('seats'))),lab=num(num(g('lab'))*seats),mg=1/Math.max(1-Math.min(num(g('margin')),95)/100,0.05);
- const mat=num(covLen*covC+sheets*spC+oth),r25=x=>Math.ceil(x/25)*25,price={cov:covS&&num(covS.sell)>0?num(covS.sell):r25(covC*mg),sp:spS&&num(spS.sell)>0?num(spS.sell):r25(spC*mg),oth:r25(oth*mg)};const sqft=Math.ceil(covLen*toUnit*fw/144),psf=num(g('psf')),bySq=g('cmode')!=='len'&&psf>0,covCharge=bySq?num(sqft*psf):num(covLen*price.cov);const total=num(covCharge+sheets*price.sp+price.oth+lab);
+ const mat=num(covLen*covC+sheets*spC+oth),r25=x=>Math.ceil(x/25)*25,price={cov:covS&&num(covS.sell)>0?num(covS.sell):r25(covC*mg),sp:spS&&num(spS.sell)>0?num(spS.sell):r25(spC*mg),oth:r25(oth*mg)};const sqft=sqU?covLen:Math.ceil(covLen*toUnit*fw/144),psf=num(g('psf')),bySq=g('cmode')!=='len'&&psf>0,covCharge=bySq?num(sqft*psf):num(covLen*price.cov);const total=num(covCharge+sheets*price.sp+price.oth+lab);
  return{rows,covS,covC,covUnit,covLen,sheets,spS,spC,oth,lab,seats,mat,price,total,sqft,psf,bySq,covCharge}}
 function estDraw(){const f=$('form[data-f=est]');if(!f)return;const c=estCalc(f);
  $('#eout').innerHTML=c.rows.length?`<h3 style="margin-top:0">Estimate</h3><table><tbody>
