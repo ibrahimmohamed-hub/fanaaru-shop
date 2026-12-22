@@ -880,14 +880,15 @@ async function showJobInvoice(jid){let j=S.jobs.find(x=>x.id===jid);if(!j)return
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('fanaaru:'+t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 let AUTH=null;
 function authorise(title,detail,run){AUTH=run;const has=!!S.shop.pinHash;
- modal(`<form data-f="auth"><h2>${esc(title)}</h2><div class="pay" style="background:var(--warnbg,#fff4e0);padding:10px 12px;border-radius:8px;margin-bottom:10px">${detail}</div>
+ modal(`<form data-f="auth" novalidate><h2>${esc(title)}</h2><div class="pay" style="background:var(--warnbg,#fff4e0);padding:10px 12px;border-radius:8px;margin-bottom:10px">${detail}</div>
  <label>Reason (saved in the corrections log)<input name="reason" required placeholder="e.g. Discount entered by mistake"></label>
  ${has?`<label>Authorisation PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" required></label>`:`<p class="mute">No authorisation PIN is set yet. Choose one now (at least 4 digits). It will be needed for every void and correction.</p><div class="row"><label>New PIN<input name="pin" type="password" inputmode="numeric" autocomplete="new-password" required minlength="4"></label><label>Repeat PIN<input name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required minlength="4"></label></div>`}
- <div class="acts" style="margin-top:12px"><button class="del">Authorise and apply</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`)}
-H.auth=async f=>{const pin=String(f.pin||'').trim(),reason=String(f.reason||'').trim();if(!reason){note('Enter a reason.');return}
- if(S.shop.pinHash){if(await sha(pin)!==S.shop.pinHash){note('Wrong PIN. Nothing was changed.');return}}
- else{if(pin.length<4||pin!==String(f.pin2||'').trim()){note('The two PINs must match and have at least 4 digits.');return}await setShop({pinHash:await sha(pin)})}
- const run=AUTH;AUTH=null;if(!run)return;const by=(firebase.auth().currentUser||{}).email||'';const r=await run(reason,by);
+ <p id="autherr" class="late" style="margin:8px 0 0;font-weight:600"></p><div class="acts" style="margin-top:12px"><button class="del">Authorise and apply</button><button type="button" class="ghost" data-close>Cancel</button></div></form>`)}
+H.auth=async f=>{const say=m=>{const e=$('#autherr');if(e)e.textContent=m;note(m)};const pin=String(f.pin||'').trim(),reason=String(f.reason||'').trim();if(!reason){say('Type a reason first, e.g. "duplicate".');return}
+ if(!pin){say('Enter the authorisation PIN.');return}
+ if(S.shop.pinHash){if(await sha(pin)!==S.shop.pinHash){say('Wrong PIN. Nothing was changed.');return}}
+ else{if(pin.length<4||pin!==String(f.pin2||'').trim()){say('The two PINs must match and have at least 4 digits.');return}await setShop({pinHash:await sha(pin)})}
+ const run=AUTH;if(!run){say('This box expired. Close it and try again.');return}AUTH=null;say('Working…');const by=(firebase.auth().currentUser||{}).email||'';let r;try{r=await run(reason,by)}catch(e){AUTH=run;say('Could not finish: '+(e&&e.message||e));return}
  await add('audit',{ts:Date.now(),date:today(),by,reason,...r});modal('');note((r&&r.what||'Correction')+' done and logged.')};
 /* job corrections */
 function showFix(jid){const j=S.jobs.find(x=>x.id===jid);if(!j)return;const pays=R.payments.filter(p=>p.jobId===j.id).sort((a,b)=>(a.ts||0)-(b.ts||0));
