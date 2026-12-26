@@ -93,6 +93,7 @@ const store={
  sales:{s1:{desc:'Ready-made school tie x2',amount:60,meth:'Cash',date:D(0),ts:T-3*36e5},s3:{biz:1,desc:'Ready-made cushion 16in x2',amount:240,meth:'Transfer',date:D(-2),ts:T-2*864e5},s2:{desc:'Buttons and thread',amount:25,meth:'Cash',date:D(-3),ts:T-3*864e5}},
  expenses:{e1:{cat:'Rent',amount:4000,meth:'Transfer',date:D(-10),note:'Shop rent',ts:T-10*864e5},e2:{cat:'Fabric purchase',amount:1850,meth:'Transfer',date:D(-8),note:'Shirting from Malé',ts:T-8*864e5},e4:{biz:1,cat:'Fabric purchase',amount:1200,meth:'Transfer',date:D(-7),note:'Foam and sofa fabric',ts:T-7*864e5},e3:{cat:'Electricity & water',amount:620,meth:'Cash',date:D(-4),note:'',ts:T-4*864e5}},
  stock:{k1:{name:'White shirting (Lucytex)',unit:'m',qty:42,cost:38,sell:60,alert:10},k2:{name:'Navy trouser fabric',unit:'m',qty:6,cost:55,alert:8},k3:{name:'Shirt buttons',unit:'pcs',qty:300,cost:0.5,sell:2,alert:50},k8:{name:'School tie',unit:'pcs',qty:25,cost:18,sell:30,code:'1001',alert:5},k9:{name:'Ready-made school shirt (M)',unit:'pcs',qty:12,cost:95,sell:180,code:'1002',alert:3},k4:{name:'Lining cloth',unit:'m',qty:3,cost:25,alert:5},k5:{biz:1,name:'Cushion foam 18x18in',unit:'pcs',qty:12,cost:45,sell:90,alert:6},k10:{biz:1,name:'Ready-made cushion 16in',unit:'pcs',qty:8,cost:60,sell:120,code:'2001',alert:2},k6:{biz:1,name:'Upholstery zips',unit:'pcs',qty:4,cost:6,alert:10},k7:{biz:1,name:'Sofa fabric (grey)',unit:'m',qty:15,cost:70,alert:5}},
+ cashbook:{cb1:{kind:'open',acc:'cash',amount:1500,date:D(-14),note:'Cash in the drawer at start',ts:T-14*864e5},cb2:{kind:'open',acc:'bank',amount:8000,date:D(-14),note:'BML balance at start',ts:T-14*864e5+1},cb3:{kind:'bank',amount:1000,date:D(-3),note:'Cash banked at BML',ts:T-3*864e5}},
  transfers:{t1:{raw:'You have received MVR 100.00 from HUSSAIN RASHEED to 7730000011111. Ref: BLAZ10002 Remarks: J-0003',acctName:'Fanaaru Tailors',amount:100,ref:'BLAZ10002',sender:'HUSSAIN RASHEED',status:'matched',jobId:'j3',jobNo:'J-0003',why:'job number in remarks',date:D(0),time:'10:12',ts:T-2*36e5},
   t3:{raw:'You have received MVR 200.00 from MARIYAM SHIFA to 7730000022222. Ref: BLAZ10004 Remarks: J-0006',amount:200,ref:'BLAZ10004',sender:'MARIYAM SHIFA',acctName:'Fanaaru Cushion',status:'matched',jobId:'j6',jobNo:'J-0006',why:'job number in remarks',date:D(-1),time:'16:05',ts:T-864e5},
   t2:{raw:'You have received MVR 200.00 from M SHIFA to 7730000011111. Ref: BLAZ10003',acctName:'Fanaaru Tailors',amount:200,ref:'BLAZ10003',sender:'M SHIFA',status:'unmatched',suggestJobId:'j2',suggestJobNo:'J-0002',suggestWhy:'only job with this balance',date:D(0),time:'11:40',ts:T-36e5}}
@@ -142,11 +143,11 @@ window.demoTransfer=()=>{const ref='BLAZ'+(10010+seq);
 <div id="modal"></div>
 <script>
 {
-const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['quotes','Quotes & invoices'],['estimate','Sofa estimate'],['costing','Sofa & headboard costing'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['stock','Fabric & stock'],['assets','Equipment'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
+const NAV_ALL=[['dashboard','Dashboard'],['transfers','Transfers'],['new-job','New job'],['jobs','Jobs'],['quotes','Quotes & invoices'],['estimate','Sofa estimate'],['costing','Sofa & headboard costing'],['customers','Customers'],['till','Till'],['dues','Dues'],['bml','BML match'],['sales','Sales'],['scan','Scan invoice'],['expenses','Expenses'],['cashbook','Cash book'],['stock','Fabric & stock'],['assets','Equipment'],['services','Garments & services'],['reports','Reports'],['shop-setup','Shop setup']];let NAV=NAV_ALL;
 const OWNERS=['fanaaruinvestment@gmail.com'];let ROLE='owner';
-const COLS=['customers','jobs','quotes','assets','sales','expenses','stock','services','payments','transfers','audit'];
-const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{},devices:[],quotes:[],assets:[],audit:[],voided:[],voidedPays:[]};
-const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[]};
+const COLS=['customers','jobs','quotes','assets','sales','expenses','stock','services','payments','transfers','audit','cashbook'];
+const S={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],shop:{},roles:{},devices:[],quotes:[],assets:[],audit:[],voided:[],voidedPays:[],cashbook:[]};
+const R={customers:[],jobs:[],sales:[],expenses:[],stock:[],services:[],payments:[],transfers:[],cashbook:[]};
 /* Business switch: -1 = both, 0 = first account (Fanaaru Tailors), 1 = second (Fanaaru Cushion) */
 let BIZ=-1;try{const q=new URLSearchParams(location.search).get('biz');if(q)BIZ=q==='cushion'?1:q==='tailors'?0:-1;else{const v=localStorage.getItem('ft-biz');if(v!==null)BIZ=+v}}catch(e){}
 const THEME=[['#5b1a46','#2a1426','#d58bbd'],['#1e4f5c','#11303a','#8fd0dd'],['#3d4a1e','#232b10','#c3d68a']];
@@ -921,6 +922,57 @@ function fixSale(sid){const s=R.sales.find(x=>x.id===sid);if(!s)return;
   await upd('sales',s.id,{voided:true,voidTs:Date.now(),voidBy:by,voidReason:reason});if(s.tid)await upd('transfers',s.tid,{status:'unmatched',saleId:'',saleNo:'',jobNo:''});
   const back=(s.items&&s.items.length?s.items:(s.sid?[{sid:s.sid,qty:s.qty}]:[])).filter(i=>i.sid&&num(i.qty));for(const i of back){const st=R.stock.find(x=>x.id===i.sid);if(st)await upd('stock',st.id,{qty:num(num(st.qty)+num(i.qty))})}
   return{what:'Sale voided',col:'sales',docId:s.id,ref:s.no||'',amount:num(s.amount)}})}
+/* ---------- cash book: money in and out, cash in hand and bank, built from the records already kept ---------- */
+const CBK=[['in','Money in (not a sale)'],['out','Money out (not an expense)'],['bank','Cash put into the bank'],['draw','Cash taken out of the bank'],['open','Opening balance']];
+const cbAcc=m=>(m||'Cash')==='Cash'?'cash':'bank';/* Transfer and Card both land in the BML account */
+const CBV={f:'',t:'',s:'all',q:'',ig:false};
+function cbRows(){const L=[],P=o=>{if(num(o.inA)||num(o.outA))L.push(o)},b0=x=>Math.max(x,0);
+ S.sales.forEach(s=>{const ps=s.pays&&s.pays.length?s.pays:[{meth:s.meth,amount:s.amount}];ps.forEach(p=>P({date:s.date,ts:s.ts||0,time:s.time||'',type:'Counter sale',det:(s.no?s.no+' · ':'')+(s.desc||'')+(s.custName?' · '+s.custName:''),acc:cbAcc(p.meth),meth:p.meth||'Cash',inA:num(p.amount),outA:0,biz:s.biz||0}))});
+ S.payments.forEach(p=>{const j=R.jobs.find(x=>x.id===p.jobId);P({date:p.date,ts:p.ts||0,type:'Job payment',det:(j?j.no+' · '+(j.custName||''):p.quoteNo?'Advance '+p.quoteNo:'Payment')+(p.ref?' · ref '+p.ref:'')+(p.crossDept&&p.receivedIn?' · paid into '+p.receivedIn:''),acc:cbAcc(p.meth),meth:p.meth||'Cash',inA:num(p.amount),outA:0,biz:b0(bizOf('payments',p))})});
+ S.transfers.forEach(t=>{const w=t.status==='unmatched'||t.status==='check',ig=CBV.ig&&t.status==='ignored';
+  if(w||ig)P({date:t.date||'',ts:t.ts||0,time:t.time||'',type:w?'Transfer, not matched yet':'Transfer, not a sale',det:(t.sender||'Unknown')+(t.remarks?' · '+t.remarks:''),acc:'bank',meth:'Transfer',inA:num(t.amount),outA:0,biz:b0(bizOf('transfers',t)),wait:w});
+  if(t.refund&&t.refund.done)P({date:t.refund.doneOn||t.date||'',ts:t.ts||0,type:'Money given back',det:(t.sender||'')+(t.refund.note?' · '+t.refund.note:''),acc:'bank',meth:'Transfer',inA:0,outA:num(t.refund.amount),biz:b0(bizOf('transfers',t))})});
+ S.expenses.forEach(e=>P({date:e.date,ts:e.ts||0,type:e.stock?'Stock purchase':'Expense',det:(e.cat||'')+(e.note?' · '+e.note:''),acc:cbAcc(e.meth),meth:e.meth||'Cash',inA:0,outA:num(e.amount),biz:e.biz||0}));
+ (S.cashbook||[]).filter(x=>!x.voided).forEach(x=>{const a=num(x.amount),w=x.acc==='bank'?'bank':'cash',m=w==='bank'?'Bank':'Cash',o={date:x.date,ts:x.ts||0,det:x.note||'',biz:x.biz||0,man:x.id};
+  if(x.kind==='bank'){P({...o,type:'Cash put into the bank',acc:'cash',meth:'Cash',inA:0,outA:a});P({...o,ts:o.ts+1,type:'Cash put into the bank',acc:'bank',meth:'Bank',inA:a,outA:0})}
+  else if(x.kind==='draw'){P({...o,type:'Cash taken out of the bank',acc:'bank',meth:'Bank',inA:0,outA:a});P({...o,ts:o.ts+1,type:'Cash taken out of the bank',acc:'cash',meth:'Cash',inA:a,outA:0})}
+  else P({...o,type:x.kind==='open'?'Opening balance':x.kind==='out'?'Money out':'Money in',acc:w,meth:m,inA:x.kind==='out'?0:a,outA:x.kind==='out'?a:0,open:x.kind==='open'})});
+ return L.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date)||(b.open?1:0)-(a.open?1:0)||(a.ts||0)-(b.ts||0))}
+V.cashbook=()=>{const t=today();if(!CBV.f)CBV.f=t.slice(0,8)+'01';if(!CBV.t)CBV.t=t;
+ return `<div class="two"><div class="card"><h2>Cash book</h2><p class="mute">Money in and out, day by day. Counter sales, job payments, BML transfers and paid expenses come in by themselves from the rest of the portal, so nothing is entered twice. Transfers and card payments count as money in the bank; cash counts as cash in hand.</p>
+ <div class="row"><label>From<input type="date" id="cbf" value="${esc(CBV.f)}"></label><label>To<input type="date" id="cbt" value="${esc(CBV.t)}"></label><label>Show<select id="cbs">${opts([['all','Cash and bank'],['cash','Cash only'],['bank','Bank only (transfers and card)']],CBV.s)}</select></label></div>
+ <div class="row"><label>Search<input id="cbq" value="${esc(CBV.q)}" placeholder="Job no., name, category, note"></label></div>
+ <label style="display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="cbig"${CBV.ig?' checked':''} style="width:auto;min-height:0;margin:0"> Also count transfers marked “Not a sale”</label></div>
+ <form class="card" data-f="cb"><h2>Add a cash book entry</h2><p class="mute">Only for money that is not recorded anywhere else: the cash in the drawer and the bank balance when you start, cash you put in or take out, and cash you bank.</p>
+ <div class="row"><label>Entry<select name="kind">${opts(CBK,'open')}</select></label><label id="cbacc">Where<select name="acc">${opts([['cash','Cash in hand'],['bank','Bank account']])}</select></label></div>
+ <div class="row"><label>Amount (Rf)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Date<input name="date" type="date" value="${t}"></label></div>
+ <div class="row"><label>Note<input name="note" placeholder="e.g. Cash in the drawer at start"></label>${bizField()}</div><button>Save entry</button></form></div><div id="live"></div>`};
+V.cashbook.live=()=>{const a=CBV.f||'',b=CBV.t||'9',sh=CBV.s,q=CBV.q.toLowerCase().trim(),both=BIZ<0&&ACCTS().length>1;
+ const all=cbRows().filter(r=>sh==='all'||r.acc===sh);let bal0=0,cash0=0,bank0=0;
+ all.filter(r=>r.date<a).forEach(r=>{const d=r.inA-r.outA;bal0+=d;if(r.acc==='cash')cash0+=d;else bank0+=d});
+ let run=bal0,cash=cash0,bank=bank0,tin=0,tout=0;const days={};
+ all.filter(r=>r.date>=a&&r.date<=b).forEach(r=>{const d=r.inA-r.outA;run=num(run+d);if(r.acc==='cash')cash=num(cash+d);else bank=num(bank+d);tin+=r.inA;tout+=r.outA;r.bal=run;(days[r.date]=days[r.date]||{rows:[],open:num(run-d)}).rows.push(r)});
+ const k=(v,l,c='')=>`<div class="card kpi ${c}"><b>${v}</b><small>${l}</small></div>`;
+ const noOpen=!(S.cashbook||[]).some(x=>!x.voided&&x.kind==='open');
+ const head=`<div class="grid">${k(rf(bal0),'Brought forward on '+fdate(a))}${k(rf(tin),'Money in','go')}${k(rf(tout),'Money out',tout>tin?'warn':'')}${k(rf(run),'Balance on '+fdate(b))}${sh==='all'?k(rf(cash),'Cash in hand')+k(rf(bank),'In the bank'):''}</div>${noOpen?'<p class="note">No opening balance yet, so balances start from zero at your first record. Add your cash in the drawer and your BML balance as an Opening balance to make them match.</p>':''}`;
+ const ks=Object.keys(days).sort().reverse();if(!ks.length)return head+'<div class="card"><p class="empty">Nothing in or out in these dates.</p></div>';
+ const seen=new Set(),hit=r=>!q||[r.type,r.det,r.meth,String(r.inA||r.outA)].join(' ').toLowerCase().includes(q);
+ return head+ks.map(d=>{const D=days[d],ri=D.rows.reduce((s,r)=>s+r.inA,0),ro=D.rows.reduce((s,r)=>s+r.outA,0),last=D.rows[D.rows.length-1].bal,show=D.rows.filter(hit);if(!show.length)return '';
+  return `<div class="card"><h3 style="margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${d===today()?'Today':new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><span class="mute" style="font-weight:500">In ${rf(ri)} · Out ${rf(ro)} · Balance ${rf(last)}</span></h3><div class="scroll"><table class="stack"><thead><tr><th>Details</th><th>Method</th><th class="n">In</th><th class="n">Out</th><th class="n">Balance</th></tr></thead><tbody>
+  <tr class="mute"><td>Opening for the day</td><td></td><td></td><td></td><td class="n">${rf(D.open)}</td></tr>${show.map(r=>`<tr><td><b>${esc(r.type)}</b>${r.time?' <span class="mute">'+esc(r.time)+'</span>':''}${r.wait?' <span class="pill due">match on Transfers</span>':''}${both?' <span class="pill">'+esc(acctName(r.biz))+'</span>':''}<div class="mute">${esc(r.det)}</div>${r.man&&!seen.has(r.man)&&seen.add(r.man)?`<button class="sm del" data-cbvoid="${esc(r.man)}" style="margin-top:4px">Void</button>`:''}</td><td>${esc(r.meth)}</td><td class="n">${r.inA?rf(r.inA):''}</td><td class="n">${r.outA?rf(r.outA):''}</td><td class="n">${rf(r.bal)}</td></tr>`).join('')}
+  <tr><td><b>Day total</b></td><td></td><td class="n"><b>${rf(ri)}</b></td><td class="n"><b>${rf(ro)}</b></td><td class="n"><b>${rf(last)}</b></td></tr></tbody></table></div></div>`}).join('')+cbVoided()};
+function cbVoided(){const v=(S.cashbook||[]).filter(x=>x.voided);if(!v.length)return '';const kn=Object.fromEntries(CBK);
+ return `<details class="card"><summary class="mute">Voided cash book entries (${v.length})</summary><table class="stack"><tbody>${v.map(x=>`<tr style="opacity:.6"><td>${fdate(x.date)}</td><td><s>${esc(kn[x.kind]||x.kind)}</s> <span class="pill">Void</span><div class="mute">${esc(x.note||'')}${x.voidReason?' · '+esc(x.voidReason):''}</div></td><td class="n"><s>${rf(x.amount)}</s></td></tr>`).join('')}</tbody></table></details>`}
+function cbAccShow(f){const l=f&&f.querySelector('#cbacc');if(l)l.style.display=['bank','draw'].includes(f.elements.kind.value)?'none':''}
+H.cb=async(f,el)=>{const a=num(f.amount);if(!(a>0)){note('Enter an amount.');return}const tw=f.kind==='bank'||f.kind==='draw';
+ await add('cashbook',{biz:f.biz!=null?+f.biz:bizNew(),kind:f.kind,acc:tw?'':(f.acc==='bank'?'bank':'cash'),amount:a,date:f.date||today(),note:String(f.note||'').trim(),by:(firebase.auth().currentUser||{}).email||'',ts:Date.now()});
+ el.reset();el.elements.date.value=today();cbAccShow(el);note('Cash book entry saved.')};
+function cbVoid(id){const x=R.cashbook.find(y=>y.id===id);if(!x)return;const kn=Object.fromEntries(CBK);
+ authorise('Void cash book entry',`Void <b>${esc(kn[x.kind]||x.kind)}</b> of <b>${rf(x.amount)}</b> on ${fdate(x.date)}${x.note?' ('+esc(x.note)+')':''}. It is taken out of the cash book balances.`,async(reason,by)=>{
+  await upd('cashbook',x.id,{voided:true,voidTs:Date.now(),voidBy:by,voidReason:reason});return{what:'Cash book entry voided',col:'cashbook',docId:x.id,ref:kn[x.kind]||x.kind,amount:num(x.amount)}})}
+document.addEventListener('input',e=>{const id=e.target.id;if(id==='cbf'||id==='cbt'||id==='cbq'){CBV[id.slice(2)]=e.target.value;live()}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='cbf'||id==='cbt'||id==='cbs'){CBV[id.slice(2)]=e.target.value;live()}if(id==='cbig'){CBV.ig=e.target.checked;live()}if(e.target.name==='kind'&&e.target.closest('form[data-f=cb]'))cbAccShow(e.target.form)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cbvoid]');if(b)cbVoid(b.dataset.cbvoid)});
 /* ---------- equipment & machinery (fixed assets, not stock) ---------- */
 V.assets=()=>`<div class="two"><form class="card" data-f="asset"><h2>Add equipment</h2><p class="mute">Machines and tools the shop owns. They are not stock: they are not used up or sold.</p>
  <label>Name and model<input name="name" required placeholder="e.g. Juki industrial sewing machine"></label>
@@ -1162,14 +1214,15 @@ document.addEventListener('click',e=>{if(e.target.id==='logout')firebase.auth().
 <script>
 {
 const FULL=[
- ['dashboard','Step 1 of 8 · Dashboard','Use the buttons under the name to switch between Fanaaru Tailors, Fanaaru Cushion or Both. Today at a glance: money collected, open jobs, what is due or overdue, what is ready for pickup, dues owed and BML transfers waiting. All the figures are sample data.'],
- ['new-job','Step 2 of 8 · Book a job','Pick a customer (try Ahmed Ali: his shirt measurements fill in by themselves), choose a garment, add it, set the promised date and any advance, then Save.'],
- ['jobs','Step 3 of 8 · Track jobs','Every job moves Pending → In progress → Ready → Delivered. Change the status in the list, tap Pay to take money, or Slip for a slip you can paste into WhatsApp.'],
- ['customers','Step 4 of 8 · Customers','Each customer keeps their measurements for every garment, their jobs and what they owe. Tap Measurements on Mariyam Shifa.'],
- ['bml','Step 5 of 8 · BML transfer that needs you','The phone app saw MVR 200 from "M SHIFA" with no job number, so it could not be sure. Tap Match, then Record on J-0002 (Mariyam Shifa).'],
- ['transfers','Step 6 of 8 · Transfers (what staff see)','Tap "Pretend a transfer arrives". Ahmed Ali sends MVR 280 with J-0004 in the remarks. It appears here at once, and the tailor\'s phone pops up, with no slip on Viber. Staff see this page only. You tap Match to record it on J-0004.','sim'],
- ['dues','Step 7 of 8 · Dues','Everyone who still owes money, oldest first. Once you match a transfer, that job\'s balance drops here.'],
- ['reports','Step 8 of 8 · Reports','Pick any dates: orders, counter sales, money collected by Cash, Transfer and Card, expenses by category, and what was ordered. That is the tour. Everything you change here is thrown away when you close the page.']];
+ ['dashboard','Step 1 of 9 · Dashboard','Use the buttons under the name to switch between Fanaaru Tailors, Fanaaru Cushion or Both. Today at a glance: money collected, open jobs, what is due or overdue, what is ready for pickup, dues owed and BML transfers waiting. All the figures are sample data.'],
+ ['new-job','Step 2 of 9 · Book a job','Pick a customer (try Ahmed Ali: his shirt measurements fill in by themselves), choose a garment, add it, set the promised date and any advance, then Save.'],
+ ['jobs','Step 3 of 9 · Track jobs','Every job moves Pending → In progress → Ready → Delivered. Change the status in the list, tap Pay to take money, or Slip for a slip you can paste into WhatsApp.'],
+ ['customers','Step 4 of 9 · Customers','Each customer keeps their measurements for every garment, their jobs and what they owe. Tap Measurements on Mariyam Shifa.'],
+ ['bml','Step 5 of 9 · BML transfer that needs you','The phone app saw MVR 200 from "M SHIFA" with no job number, so it could not be sure. Tap Match, then Record on J-0002 (Mariyam Shifa).'],
+ ['transfers','Step 6 of 9 · Transfers (what staff see)','Tap "Pretend a transfer arrives". Ahmed Ali sends MVR 280 with J-0004 in the remarks. It appears here at once, and the tailor\'s phone pops up, with no slip on Viber. Staff see this page only. You tap Match to record it on J-0004.','sim'],
+ ['dues','Step 7 of 9 · Dues','Everyone who still owes money, oldest first. Once you match a transfer, that job\'s balance drops here.'],
+ ['cashbook','Step 8 of 9 · Cash book','Every rufiyaa in and out, day by day, with a running balance: counter sales, job payments, BML transfers and paid expenses come in by themselves. Switch Show to Cash only to see the cash in the drawer, or Bank only for the BML account. Use Add a cash book entry for an opening balance or cash you bank.'],
+ ['reports','Step 9 of 9 · Reports','Pick any dates: orders, counter sales, money collected by Cash, Transfer and Card, expenses by category, and what was ordered. That is the tour. Everything you change here is thrown away when you close the page.']];
 const MATCH=[
  ['jobs','BML match 1 of 6 · The job','Ahmed Ali\'s job J-0004 (shirt and trouser) is 280 Rf and he has paid nothing yet. Look at its balance: 280.00 Rf.'],
  ['transfers','BML match 2 of 6 · A customer pays','Tap "Pretend a transfer arrives" on the right. Ahmed Ali sends 280 Rf by BML with J-0004 in the remarks. Your phone reads the BML alert and the tailor\'s phone pops up. It appears here as Waiting, "maybe J-0004". Nothing is recorded yet.','sim'],
